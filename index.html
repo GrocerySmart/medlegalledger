@@ -304,7 +304,8 @@ function mult(c,S){const M=Object.assign({},MODS,S.mods||{}),parts=[];let m=1;
   return {m:+m.toFixed(2),parts}}
 function calc(c){
   const S=sched(c.date);let base=0,over=0,note='';
-  if(c.kind==='OTHER'){base=+c.amt||0;note='Amount entered for this case'}
+  if(c.code==='SIBTF')migrate(c);
+  if(c.kind==='OTHER'||(!S.fees[c.code]&&c.code!=='ML204'&&c.code!=='ML205')){base=+c.amt||0;note='Amount entered for this case'}
   else if(c.code==='ML204'){
     if(c.depo==='cancel'){const n=+c.notice||0;if(n<S.lateDays){base=S.depoRate*S.lateHrs;note=`Cancelled with ${n} day${n===1?'':'s'} notice: ${S.lateHrs} hr flat`}else{note='Cancelled in time: nothing billable'}}
     else{const h=Math.max(qh(c.hours),S.depoMin);base=S.depoRate*h;note=`${h} hr × ${money(S.depoRate)}${qh(c.hours)<S.depoMin?` (${S.depoMin} hr minimum)`:''}`}

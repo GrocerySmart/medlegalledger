@@ -196,8 +196,8 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
       <p class="mute" style="margin:0 0 12px;font-size:15px">The percentage is the part of each bill that comes to you.</p>
       <div id="cos"></div>
       <button class="btn sm" id="addCo">+ Add company</button>
-      <h2 style="margin-top:28px">Supplemental admin cost</h2>
-      <label class="fl">Admin pay per hour (industry estimate)<input id="s-admin" type="number" step="0.5" min="0" inputmode="decimal"></label>
+      <h2 style="margin-top:28px">Your specialty</h2>
+      <label class="fl">New cases start with this fee modifier. You can change it on any case.<select id="s-spec-def"></select></label>
     </div>
     <div class="panel">
       <h2>Fee schedule (8 CCR §9795)</h2>
@@ -250,7 +250,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 <div class="ov" id="ov" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT" id="sheet"></div></div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister()))}catch(e){}</script>
+<script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{})}catch(e){}</script>
 <script>window.MLL_CONFIG={api:'https://script.google.com/macros/s/AKfycbwKmymkYBdNs6hSGI-EUuzZ6j9gLKNSeGDoznLUcjzfLUl4FOrmlezbDnE7sXCCPAnH5Q/exec'};</script>
 <script>
 {
@@ -269,36 +269,53 @@ const mkey=s=>String(s).slice(0,7);
 const mlab=k=>MON[+k.slice(5)-1]+' '+k.slice(0,4);
 const fdate=s=>{const d=pd(s);return MON[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear()};
 const uid=()=>Math.random().toString(36).slice(2,10);
-const CODES={ML201:'Comprehensive',ML202:'Follow-up',ML203:'Supplemental',ML204:'Deposition',ML200:'Missed appt',SIBTF:'SIBTF'};
+const CODES={ML201:'Comprehensive',ML202:'Follow-up',ML203:'Supplemental',ML204:'Testimony / deposition',ML205:'Sub rosa review',ML200:'Missed appointment'};
+const KINDS={QME:'QME',AME:'AME',SIBTF:'SIBTF',OTHER:'Other / outside California'};
+const SPECS={std:'Standard: no specialty modifier (chiropractic, orthopedics and most specialties)',psych:'Psychiatry or psychology (-96, when the psych evaluation is the primary focus)',tox:'Toxicology (-97, when toxicology is the primary focus)',onc:'Oncology (-98, when oncology is the primary focus)'};
+const SPECSHORT={std:'Standard',psych:'Psych -96',tox:'Toxicology -97',onc:'Oncology -98'};
 const STATUS={report:'Report due',billed:'Billed',paid:'Paid'};
 const SST=[['req','Requested'],['work','In progress'],['served','Served'],['billed','Billed']];
-const DEF=()=>({cos:[{id:'mdp',name:'MD Panel',pct:50},{id:'scs',name:'Support Claim Services',pct:60}],adminRate:22,u:0});
-let FEES=[{from:'2021-04-01',source:'8 CCR §9795',fees:{ML200:{fee:503.75,incl:200},ML201:{fee:2015,incl:200},ML202:{fee:1316.25,incl:200},ML203:{fee:650,incl:50}},perPage:3,depoRate:455,depoMin:2,lateDays:8,lateHrs:1}];
+const DEF=()=>({cos:[{id:'mdp',name:'MD Panel',pct:50},{id:'scs',name:'Support Claim Services',pct:60}],spec:'std',u:0});
+const MODS={interp:.1,ame:.35,psych:2,tox:1.5,onc:1.5};
+let FEES=[{from:'2021-04-01',source:'8 CCR §9795',fees:{ML200:{fee:503.75,incl:200},ML201:{fee:2015,incl:200},ML202:{fee:1316.25,incl:200},ML203:{fee:650,incl:50}},perPage:3,depoRate:455,depoMin:2,lateDays:8,lateHrs:1,subRosaRate:325,mods:MODS}];
 const sched=d=>FEES.filter(x=>x.from<=(d||TODAY)).sort((a,b)=>a.from<b.from?1:-1)[0]||FEES[0];
+/* Older records: "SIBTF" used to be its own type; it is a case type billed under the ML codes. */
+function migrate(c,stamp){let ch=false;if(c.code==='SIBTF'){c.kind='SIBTF';c.code='ML201';c.amt='';ch=true}if(!c.kind){c.kind='QME';ch=true}if(!c.spec){c.spec='std';ch=true}if(ch&&stamp)c.u=Date.now();return c}
+function migrateSupp(x,stamp){let ch=false;if(!x.kind){x.kind='QME';ch=true}if(!x.spec){x.spec='std';ch=true}if(ch&&stamp)x.u=Date.now();return x}
 const KEY='mll-v2';
 let st;
 
 function sample(){
-  const mk=(ago,code,co,pages,status,ref,loc)=>({id:uid(),date:addDays(TODAY,-ago),code,co,ref,loc,pages,hours:'',depo:'held',notice:'',amt:'',adj:'',status,notes:'Sample case',s:1});
+  const mk=(ago,code,co,pages,status,ref,loc)=>({id:uid(),kind:'QME',spec:'std',interp:false,date:addDays(TODAY,-ago),code,co,ref,loc,pages,hours:'',depo:'held',notice:'',amt:'',adj:'',status,notes:'Sample case',s:1});
   return {set:DEF(),cases:[mk(5,'ML201','mdp',340,'report','A.B. (sample) ADJ12345678','Fresno'),mk(40,'ML202','scs',150,'billed','C.D. (sample) ADJ87654321','Sacramento')],supps:[],deleted:[],sample:true};
 }
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.cases)&&!(j.sample&&j.cases.length>2&&j.cases.every(c=>c.s))){j.set=Object.assign(DEF(),j.set||{});j.supps=j.supps||[];j.deleted=j.deleted||[];return j}}catch(e){}return sample()}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.cases)&&!(j.sample&&j.cases.length>2&&j.cases.every(c=>c.s))){j.set=Object.assign(DEF(),j.set||{});j.supps=j.supps||[];j.deleted=j.deleted||[];j.cases.forEach(c=>migrate(c,1));j.supps.forEach(x=>migrateSupp(x,1));return j}}catch(e){}return sample()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}queueSync()}
 const tomb=(id,kind)=>(st.deleted=st.deleted||[]).push({id,kind,at:new Date().toISOString()});
 st=load();
 
 const coOf=id=>st.set.cos.find(c=>c.id===id)||{name:'(removed company)',pct:100};
+const qh=h=>Math.round((+h||0)*4)/4;
+function mult(c,S){const M=Object.assign({},MODS,S.mods||{}),parts=[];let m=1;
+  if(!['ML201','ML202','ML203'].includes(c.code)||c.kind==='OTHER')return {m:1,parts};
+  if(c.spec&&c.spec!=='std'&&M[c.spec]){m=M[c.spec];parts.push(SPECSHORT[c.spec])}
+  if(c.interp&&(c.code==='ML201'||c.code==='ML202')){m+=M.interp;parts.push('-93 interpreter')}
+  if(c.kind==='AME'){m+=M.ame;parts.push('-94 AME')}
+  return {m:+m.toFixed(2),parts}}
 function calc(c){
   const S=sched(c.date);let base=0,over=0,note='';
-  if(c.code==='ML204'){
+  if(c.kind==='OTHER'){base=+c.amt||0;note='Amount entered for this case'}
+  else if(c.code==='ML204'){
     if(c.depo==='cancel'){const n=+c.notice||0;if(n<S.lateDays){base=S.depoRate*S.lateHrs;note=`Cancelled with ${n} day${n===1?'':'s'} notice: ${S.lateHrs} hr flat`}else{note='Cancelled in time: nothing billable'}}
-    else{const h=Math.max(+c.hours||0,S.depoMin);base=S.depoRate*h;note=`${h} hr × ${money(S.depoRate)}${(+c.hours||0)<S.depoMin?` (${S.depoMin} hr minimum)`:''}`}
-  }else if(c.code==='SIBTF'){base=+c.amt||0;note='Amount entered for this case'}
-  else{const f=S.fees[c.code];base=f.fee;const x=Math.max(0,(+c.pages||0)-f.incl);over=x*S.perPage;note=x?`${x.toLocaleString()} pages over ${f.incl} × ${money(S.perPage)}`:`Within the ${f.incl} included pages`}
+    else{const h=Math.max(qh(c.hours),S.depoMin);base=S.depoRate*h;note=`${h} hr × ${money(S.depoRate)}${qh(c.hours)<S.depoMin?` (${S.depoMin} hr minimum)`:''}`}
+  }else if(c.code==='ML205'){const r=S.subRosaRate||325,h=qh(c.hours);base=r*h;note=`${h} hr of recordings × ${money(r)}`}
+  else{const f=S.fees[c.code],M=mult(c,S);base=f.fee*M.m;const x=Math.max(0,(+c.pages||0)-f.incl);over=x*S.perPage;
+    note=(M.m!==1?`${money(f.fee,1)} × ${M.m} (${M.parts.join(', ')})`:`${c.code} ${money(f.fee,1)}`)+(x?` + ${x.toLocaleString()} pages over ${f.incl} × ${money(S.perPage)}`:'')}
   const fee=base+over+(+c.adj||0),pct=coOf(c.co).pct,take=fee*pct/100;
   return {base,over,fee,take,co:fee-take,note,pct};
 }
-const overPages=c=>{const f=sched(c.date).fees[c.code];return f?Math.max(0,(+c.pages||0)-f.incl):0};
+const overPages=c=>{if(c.kind==='OTHER')return 0;const f=sched(c.date).fees[c.code];return f?Math.max(0,(+c.pages||0)-f.incl):0};
+const kindTag=c=>c.kind&&c.kind!=='QME'?(c.kind==='OTHER'?'Other':c.kind)+' ':'';
 
 /* ---------- routing ---------- */
 const VIEWS=['overview','cases','supplementals','setup'];
@@ -325,9 +342,10 @@ function overview(){
   const k=[['Billed',money(T.fee),chg(T.fee,P.fee)],['Your take-home',money(T.take),chg(T.take,P.take),'take'],['Company share',money(T.co),T.fee?Math.round(T.co/T.fee*100)+'% of billed':''],['Evaluations',T.n,T.n?money(T.take/T.n)+' take-home each':''],['Supplementals open',pend.length,pend.length?'oldest '+Math.max(...pend.map(s=>dayDiff(s.req,TODAY)))+' days':'all caught up']];
   $('#kpis').innerHTML=k.map(x=>`<div class="kpi ${x[3]||''}"><span>${x[0]}</span><b>${x[1]}</b><em>${x[2]||'&nbsp;'}</em></div>`).join('');
   drawChart();
-  const by={};cur.forEach(c=>{const o=by[c.code]=by[c.code]||{n:0,fee:0};o.n++;o.fee+=calc(c).fee});
+  const by={},bk={};cur.forEach(c=>{const key=c.kind==='OTHER'?'OTHER':c.code,o=by[key]=by[key]||{n:0,fee:0},f=calc(c).fee;o.n++;o.fee+=f;const kk=c.kind||'QME',q=bk[kk]=bk[kk]||{n:0,fee:0};q.n++;q.fee+=f});
   const mx=Math.max(1,...Object.values(by).map(o=>o.fee));
-  $('#mix').innerHTML=Object.keys(CODES).filter(c=>by[c]).map(c=>`<div class="row"><div class="lab"><span><span class="code">${c}</span> <span class="mute">${CODES[c]} · ${by[c].n}</span></span><span class="num">${money(by[c].fee)}</span></div><div class="bar"><i style="width:${by[c].fee/mx*100}%"></i></div></div>`).join('')||'<p class="empty">No cases in this period.</p>';
+  const MIXL=Object.assign({},CODES,{OTHER:'Outside the schedule'});
+  $('#mix').innerHTML=(Object.keys(MIXL).filter(c=>by[c]).map(c=>`<div class="row"><div class="lab"><span><span class="code">${c==='OTHER'?'Other':c}</span> <span class="mute">${MIXL[c]} · ${by[c].n}</span></span><span class="num">${money(by[c].fee)}</span></div><div class="bar"><i style="width:${by[c].fee/mx*100}%"></i></div></div>`).join('')||'<p class="empty">No cases in this period.</p>')+(Object.keys(bk).length?`<p class="mute" style="font-size:14px;margin:6px 0 0;border-top:1px solid var(--line);padding-top:10px">By case type: ${Object.keys(KINDS).filter(k=>bk[k]).map(k=>`${k==='OTHER'?'Other':k} ${bk[k].n} (${money(bk[k].fee)})`).join(' · ')}</p>`:'');
   const due=st.cases.filter(c=>c.status==='report'&&c.code!=='ML204'&&c.code!=='ML200').map(c=>({c,d:dayDiff(TODAY,addDays(c.date,30))})).sort((x,y)=>x.d-y.d);
   $('#due').innerHTML=due.slice(0,6).map(({c,d})=>`<li><span><b>${esc(c.ref)}</b><br><span class="mute" style="font-size:14px">${c.code} · seen ${fdate(c.date)}</span></span><span class="pill ${d<0?'red':d<=7?'amb':''}">${d<0?-d+' days late':d===0?'Due today':d+' days left'}</span></li>`).join('')||'<li class="empty">No reports waiting. Nice.</li>';
   $('#waiting').innerHTML=pend.sort((x,y)=>x.req<y.req?-1:1).slice(0,6).map(s=>{const d=dayDiff(s.req,TODAY);return `<li><span><b>${esc(s.ref)}</b><br><span class="mute" style="font-size:14px">${SST.find(x=>x[0]===s.status)[1]} · ${esc(coOf(s.co).name)}</span></span><span class="pill ${d>30?'red':d>14?'amb':''}">${d} days</span></li>`}).join('')||'<li class="empty">No open requests.</li>';
@@ -357,13 +375,13 @@ function opts(el,list,keep){const v=el.value;el.innerHTML=list.map(([k,l])=>`<op
 function cases(){
   const ms=[...new Set(st.cases.map(c=>mkey(c.date)))].sort().reverse();
   opts($('#fm'),[['','All months'],...ms.map(k=>[k,mlab(k)])],1);
-  opts($('#fc'),[['','All types'],...Object.entries(CODES).map(([k,l])=>[k,k+' '+l])],1);
+  opts($('#fc'),[['','All types'],...Object.entries(KINDS).map(([k,l])=>['k:'+k,l+' cases']),...Object.entries(CODES).map(([k,l])=>['c:'+k,k+' '+l])],1);
   opts($('#fco'),[['','All companies'],...st.set.cos.map(c=>[c.id,c.name])],1);
   opts($('#fs'),[['','Any status'],...Object.entries(STATUS)],1);
   const q=$('#q').value.trim().toLowerCase(),fm=$('#fm').value,fc=$('#fc').value,fco=$('#fco').value,fs=$('#fs').value;
-  const list=st.cases.filter(c=>(!fm||mkey(c.date)===fm)&&(!fc||c.code===fc)&&(!fco||c.co===fco)&&(!fs||c.status===fs)&&(!q||[c.ref,c.loc,c.notes,c.code].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1);
+  const list=st.cases.filter(c=>(!fm||mkey(c.date)===fm)&&(!fc||(fc.startsWith('k:')?(c.kind||'QME')===fc.slice(2):c.code===fc.slice(2)&&c.kind!=='OTHER'))&&(!fco||c.co===fco)&&(!fs||c.status===fs)&&(!q||[c.ref,c.loc,c.notes,c.code,c.kind].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1);
   $('#tbl tbody').innerHTML=list.map(c=>{const k=calc(c),o=overPages(c),d=c.status==='report'?dayDiff(TODAY,addDays(c.date,30)):null;
-    return `<tr data-id="${esc(c.id)}" tabindex="0"><td class="n" style="text-align:left">${fdate(c.date)}</td><td><b>${esc(c.ref)}</b>${c.loc?` <span class="mute">· ${esc(c.loc)}</span>`:''}</td><td><span class="code">${c.code}</span></td><td>${esc(coOf(c.co).name)}</td><td class="n">${c.pages?(+c.pages).toLocaleString():''}${o?` <span class="over" title="${o} pages over the included amount">+${o}</span>`:''}</td><td class="n">${money(k.fee,1)}</td><td class="n" style="color:var(--take);font-weight:700">${money(k.take,1)}</td><td><span class="pill ${c.status==='paid'?'grn':c.status==='report'?(d<0?'red':d<=7?'amb':''):''}">${c.status==='report'?(d<0?'Report late':'Report due in '+d+'d'):STATUS[c.status]}</span></td></tr>`}).join('');
+    return `<tr data-id="${esc(c.id)}" tabindex="0"><td class="n" style="text-align:left">${fdate(c.date)}</td><td><b>${esc(c.ref)}</b>${c.loc?` <span class="mute">· ${esc(c.loc)}</span>`:''}</td><td><span class="code">${c.kind==="OTHER"?"Other":esc(kindTag(c))+c.code}</span>${(c.spec&&c.spec!=="std"&&c.kind!=="OTHER")||c.interp?`<br><span class="mute" style="font-size:13px">${[c.spec&&c.spec!=="std"?SPECSHORT[c.spec]:"",c.interp?"-93":""].filter(Boolean).join(", ")}</span>`:""}</td><td>${esc(coOf(c.co).name)}</td><td class="n">${c.pages?(+c.pages).toLocaleString():''}${o?` <span class="over" title="${o} pages over the included amount">+${o}</span>`:''}</td><td class="n">${money(k.fee,1)}</td><td class="n" style="color:var(--take);font-weight:700">${money(k.take,1)}</td><td><span class="pill ${c.status==='paid'?'grn':c.status==='report'?(d<0?'red':d<=7?'amb':''):''}">${c.status==='report'?(d<0?'Report late':'Report due in '+d+'d'):STATUS[c.status]}</span></td></tr>`}).join('');
   const T=tot(list);
   $('#tbl tfoot').innerHTML=list.length?`<tr><td data-l="Total">${list.length} cases</td><td></td><td></td><td></td><td class="n" data-l="Pages">${T.pages.toLocaleString()}</td><td class="n" data-l="Billed">${money(T.fee,1)}</td><td class="n" data-l="Take-home" style="color:var(--take)">${money(T.take,1)}</td><td></td></tr>`:'';
   $('#noCases').hidden=!!list.length;
@@ -381,30 +399,34 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)closeSheet(
 const chip=(name,val,label,on)=>`<label><input type="radio" name="${name}" value="${esc(val)}" ${on?'checked':''}><span>${esc(label)}</span></label>`;
 function openCase(c){
   const isNew=!c;const last=st.cases.slice().sort((a,b)=>a.date<b.date?1:-1)[0];
-  c=c||{id:uid(),date:TODAY,code:'ML201',co:last?last.co:st.set.cos[0]?.id,ref:'',loc:last?last.loc:'',pages:'',hours:'',depo:'held',notice:'',amt:'',adj:'',status:'report',notes:''};
+  c=c||{id:uid(),kind:last?last.kind||'QME':'QME',spec:st.set.spec||'std',interp:false,date:TODAY,code:'ML201',co:last?last.co:st.set.cos[0]?.id,ref:'',loc:last?last.loc:'',pages:'',hours:'',depo:'held',notice:'',amt:'',adj:'',status:'report',notes:''};
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">${isNew?'New case':'Edit case'}</h2><button class="btn sm" type="button" data-close>Close</button></div>
   <form id="cf" novalidate>
-    <div class="fl">Type<div class="chips">${Object.entries(CODES).map(([k,l])=>chip('code',k,k==='SIBTF'?'SIBTF':k+' '+l,c.code===k)).join('')}</div></div>
+    <div class="fl">Case type<div class="chips">${Object.entries(KINDS).map(([k,l])=>chip('kind',k,l,(c.kind||'QME')===k)).join('')}</div></div>
+    <div class="fl" data-show="code">Billing code<div class="chips">${Object.entries(CODES).map(([k,l])=>chip('code',k,k+' '+l,c.code===k)).join('')}</div></div>
+    <label class="fl" data-show="spec">Specialty modifier <span class="hint">Applies to ML201 to ML203. Your default is set in Settings.</span><select id="f-spec">${Object.entries(SPECS).map(([k,l])=>`<option value="${k}" ${(c.spec||'std')===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+    <label data-show="interp" style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" id="f-interp" ${c.interp?'checked':''} style="width:22px;min-height:22px"> Interpreter or communication barrier (-93, adds 10%)</label>
     <div class="fl">Company<div class="chips">${st.set.cos.map(o=>chip('co',o.id,o.name+' ('+o.pct+'%)',c.co===o.id)).join('')}</div></div>
     <div class="two"><label class="fl">Date seen<input id="f-date" type="date" value="${esc(c.date)}" required></label><label class="fl">Office or city<input id="f-loc" value="${esc(c.loc)}" placeholder="Fresno"></label></div>
     <label class="fl">Applicant and case number <span class="hint">Initials are enough</span><input id="f-ref" value="${esc(c.ref)}" placeholder="J.R. ADJ12345678" autofocus></label>
     <label class="fl" data-show="pages">Pages of records reviewed<input id="f-pages" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.pages)}" placeholder="0"></label>
     <div data-show="depo" class="fl">Deposition<div class="chips">${chip('depo','held','Took place',c.depo!=='cancel')}${chip('depo','cancel','Cancelled',c.depo==='cancel')}</div></div>
-    <label class="fl" data-show="hours">Hours of testimony<input id="f-hours" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(c.hours)}"></label>
+    <label class="fl" data-show="hours"><span id="hLab">Hours of testimony</span> <span class="hint">Billed by the quarter hour</span><input id="f-hours" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(c.hours)}"></label>
     <label class="fl" data-show="notice">Days of notice before it was cancelled<input id="f-notice" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.notice)}"></label>
-    <label class="fl" data-show="amt">Billed amount<input id="f-amt" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(c.amt)}"></label>
+    <label class="fl" data-show="amt">Billed amount <span class="hint">For work outside the California schedule</span><input id="f-amt" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(c.amt)}"></label>
     <label class="fl">Other adjustment ($) <span class="hint">Use a minus sign for a reduction</span><input id="f-adj" type="number" step="0.01" inputmode="decimal" value="${esc(c.adj)}"></label>
     <div class="fl">Status<div class="chips">${Object.entries(STATUS).map(([k,l])=>chip('status',k,l,c.status===k)).join('')}</div></div>
     <label class="fl">Notes<textarea id="f-notes" rows="2">${esc(c.notes)}</textarea></label>
     ${isNew?'':'<button type="button" class="btn sm" id="del" style="color:var(--flag);justify-self:start">Delete this case</button>'}
   </form>
   <div class="calc"><div class="r"><span id="cN"></span><span class="num" id="cB"></span></div><div class="r"><span>Company share</span><span class="num" id="cC"></span></div><div class="big"><span>You take home</span><b id="cT"></b></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="saveC">${isNew?'Save case':'Save changes'}</button></div></div>`);
-  const read=()=>{const v=n=>(document.querySelector(`#cf [name=${n}]:checked`)||{}).value;return Object.assign({},c,{code:v('code'),co:v('co'),depo:v('depo')||'held',status:v('status'),date:$('#f-date').value||TODAY,loc:$('#f-loc').value.trim(),ref:$('#f-ref').value.trim(),pages:$('#f-pages').value,hours:$('#f-hours').value,notice:$('#f-notice').value,amt:$('#f-amt').value,adj:$('#f-adj').value,notes:$('#f-notes').value.trim()})};
-  const upd=()=>{const x=read(),k=calc(x),dep=x.code==='ML204';
-    const show={pages:!dep&&x.code!=='ML200',depo:dep,hours:dep&&x.depo!=='cancel',notice:dep&&x.depo==='cancel',amt:x.code==='SIBTF'};
+  const read=()=>{const v=n=>(document.querySelector(`#cf [name=${n}]:checked`)||{}).value;return Object.assign({},c,{kind:v('kind')||'QME',spec:$('#f-spec').value,interp:$('#f-interp').checked,code:v('code'),co:v('co'),depo:v('depo')||'held',status:v('status'),date:$('#f-date').value||TODAY,loc:$('#f-loc').value.trim(),ref:$('#f-ref').value.trim(),pages:$('#f-pages').value,hours:$('#f-hours').value,notice:$('#f-notice').value,amt:$('#f-amt').value,adj:$('#f-adj').value,notes:$('#f-notes').value.trim()})};
+  const upd=()=>{const x=read(),k=calc(x),oth=x.kind==='OTHER',dep=!oth&&x.code==='ML204',sr=!oth&&x.code==='ML205',ev=!oth&&['ML201','ML202','ML203'].includes(x.code);
+    const show={code:!oth,spec:ev,interp:ev&&x.code!=='ML203',pages:!oth&&!dep&&!sr,depo:dep,hours:(dep&&x.depo!=='cancel')||sr,notice:dep&&x.depo==='cancel',amt:oth};
+    $('#hLab').textContent=sr?'Hours of recordings reviewed':'Hours of testimony';
     $$('#cf [data-show]').forEach(e=>e.hidden=!show[e.dataset.show]);
     $('#cN').textContent=k.note;$('#cB').textContent=money(k.fee,1)+' billed';$('#cC').textContent=money(k.co,1)+' ('+(100-k.pct)+'%)';$('#cT').textContent=money(k.take,1)};
-  $('#cf').addEventListener('input',upd);upd();
+  $('#cf').addEventListener('input',upd);$('#cf').addEventListener('change',upd);upd();
   $('#saveC').onclick=()=>{const x=read();if(!x.ref){$('#f-ref').focus();$('#f-ref').setAttribute('aria-invalid','true');toast('Add the applicant initials or a case number.');return}
     x.u=Date.now();const i=st.cases.findIndex(y=>y.id===x.id);if(i<0)st.cases.push(x);else st.cases[i]=x;save();closeSheet();route();toast(isNew?`Saved. ${money(calc(x).take,1)} take-home.`:'Changes saved.')};
   $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
@@ -413,35 +435,37 @@ function openCase(c){
 $('#newCase').onclick=()=>openCase();$('#newCase2').onclick=()=>openCase();
 
 /* ---------- supplementals ---------- */
-function suppFee(s){const S=sched(s.req),f=S.fees.ML203;return f.fee+Math.max(0,(+s.pages||0)-f.incl)*S.perPage}
+const suppCase=s=>({code:'ML203',kind:s.kind||'QME',spec:s.spec||'std',co:s.co,pages:s.pages,date:s.req,adj:0});
+function suppFee(s){return calc(suppCase(s)).fee}
 function supplementals(){
   const open=st.supps.filter(s=>s.status!=='billed');
-  $('#ssum').innerHTML=`<span><b>${open.length}</b>open requests</span><span><b class="num">${money(open.reduce((a,s)=>a+suppFee(s)*coOf(s.co).pct/100,0))}</b>your share once billed</span><span><b class="num">${money(open.reduce((a,s)=>a+(+s.hrs||0)*st.set.adminRate,0))}</b>admin time so far at ${money(st.set.adminRate)}/hr</span>`;
+  $('#ssum').innerHTML=`<span><b>${open.length}</b>open requests</span><span><b class="num">${money(open.reduce((a,s)=>a+suppFee(s)*coOf(s.co).pct/100,0))}</b>your share once billed</span>`;
   $('#board').innerHTML=SST.map(([k,l],i)=>{const items=st.supps.filter(s=>s.status===k).sort((a,b)=>a.req<b.req?-1:1);
     return `<div class="col"><h3>${l}<span class="mute">${items.length}</span></h3>${items.map(s=>{const d=dayDiff(s.req,TODAY);return `<div class="card"><div class="t"><span>${esc(s.ref)}</span>${k!=='billed'?`<span class="pill ${d>30?'red':d>14?'amb':''}">${d}d</span>`:''}</div>
-    <dl><dt>Company</dt><dd>${esc(coOf(s.co).name)}</dd><dt>Requested</dt><dd>${fdate(s.req)}</dd><dt>Pages</dt><dd>${(+s.pages||0).toLocaleString()}${Math.max(0,s.pages-sched(s.req).fees.ML203.incl)?` <span class="over">+${s.pages-sched(s.req).fees.ML203.incl}</span>`:''}</dd><dt>ML203 fee</dt><dd>${money(suppFee(s),1)}</dd><dt>Admin cost</dt><dd>${money((+s.hrs||0)*st.set.adminRate,1)}</dd></dl>
+    <dl><dt>Company</dt><dd>${esc(coOf(s.co).name)}</dd><dt>Requested</dt><dd>${fdate(s.req)}</dd><dt>Pages</dt><dd>${(+s.pages||0).toLocaleString()}${Math.max(0,s.pages-sched(s.req).fees.ML203.incl)?` <span class="over">+${s.pages-sched(s.req).fees.ML203.incl}</span>`:''}</dd>${s.kind&&s.kind!=='QME'?`<dt>Case type</dt><dd>${esc(KINDS[s.kind]||s.kind)}</dd>`:''}<dt>ML203 fee</dt><dd>${money(suppFee(s),1)}</dd><dt>Your share</dt><dd>${money(suppFee(s)*coOf(s.co).pct/100,1)}</dd></dl>
     <div class="acts"><button class="btn sm" data-edit="${esc(s.id)}">Edit</button>${k==='served'?`<button class="btn sm pri" data-bill="${esc(s.id)}">Bill as ML203</button>`:i<2?`<button class="btn sm" data-mv="${esc(s.id)}">Move to ${SST[i+1][1]}</button>`:''}</div></div>`}).join('')||'<p class="empty" style="margin-top:8px">None</p>'}</div>`}).join('');
   const n=open.length,b=$('#sbadge');b.hidden=!n;b.textContent=n;
 }
 $('#board').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const s=st.supps.find(x=>x.id===(t.dataset.edit||t.dataset.mv||t.dataset.bill));if(!s)return;
   if(t.dataset.edit)return openSupp(s);
   if(t.dataset.mv){const i=SST.findIndex(x=>x[0]===s.status);s.status=SST[i+1][0];s.u=Date.now();save();supplementals();return}
-  s.status='billed';s.u=Date.now();const c={u:Date.now(),id:uid(),date:TODAY,code:'ML203',co:s.co,ref:s.ref,loc:'',pages:s.pages,hours:'',depo:'held',notice:'',amt:'',adj:'',status:'billed',notes:'From supplemental request of '+fdate(s.req)};st.cases.push(c);save();supplementals();toast(`Added to Cases: ${money(calc(c).take,1)} take-home.`)});
+  s.status='billed';s.u=Date.now();const c={u:Date.now(),id:uid(),kind:s.kind||'QME',spec:s.spec||'std',interp:false,date:TODAY,code:'ML203',co:s.co,ref:s.ref,loc:'',pages:s.pages,hours:'',depo:'held',notice:'',amt:'',adj:'',status:'billed',notes:'From supplemental request of '+fdate(s.req)};st.cases.push(c);save();supplementals();toast(`Added to Cases: ${money(calc(c).take,1)} take-home.`)});
 function openSupp(s){
-  const isNew=!s;s=s||{id:uid(),ref:'',co:st.set.cos[0]?.id,req:TODAY,pages:'',hrs:'',status:'req',notes:''};
+  const isNew=!s;s=s||{id:uid(),kind:'QME',spec:st.set.spec||'std',ref:'',co:st.set.cos[0]?.id,req:TODAY,pages:'',status:'req',notes:''};
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h2 id="shT">${isNew?'New supplemental request':'Edit request'}</h2><button class="btn sm" type="button" data-close>Close</button></div>
   <form id="sf" novalidate>
     <label class="fl">Applicant and case number<input id="s-ref" value="${esc(s.ref)}" autofocus></label>
     <div class="fl">Company<div class="chips">${st.set.cos.map(o=>chip('co',o.id,o.name,s.co===o.id)).join('')}</div></div>
     <div class="two"><label class="fl">Date requested<input id="s-req" type="date" value="${esc(s.req)}"></label><label class="fl">Pages to review<input id="s-pages" type="number" min="0" inputmode="numeric" value="${esc(s.pages)}"></label></div>
-    <label class="fl">Admin hours spent so far<input id="s-hrs" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(s.hrs)}"></label>
+    <div class="fl">Case type<div class="chips">${['QME','AME','SIBTF'].map(k=>chip('kind',k,KINDS[k],(s.kind||'QME')===k)).join('')}</div></div>
+    <label class="fl">Specialty modifier<select id="s-spec">${Object.entries(SPECS).map(([k,l])=>`<option value="${k}" ${(s.spec||'std')===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
     <div class="fl">Status<div class="chips">${SST.map(([k,l])=>chip('status',k,l,s.status===k)).join('')}</div></div>
     <label class="fl">Notes<textarea id="s-notes" rows="2">${esc(s.notes)}</textarea></label>
     ${isNew?'':'<button type="button" class="btn sm" id="sdel" style="color:var(--flag);justify-self:start">Delete this request</button>'}
   </form>
   <div class="calc"><div class="big"><span>ML203 fee</span><b id="sT"></b></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="saveS">Save</button></div></div>`);
-  const read=()=>Object.assign({},s,{ref:$('#s-ref').value.trim(),co:($('#sf [name=co]:checked')||{}).value,req:$('#s-req').value||TODAY,pages:$('#s-pages').value,hrs:$('#s-hrs').value,status:($('#sf [name=status]:checked')||{}).value,notes:$('#s-notes').value.trim()});
-  const upd=()=>$('#sT').textContent=money(suppFee(read()),1);$('#sf').addEventListener('input',upd);upd();
+  const read=()=>Object.assign({},s,{ref:$('#s-ref').value.trim(),co:($('#sf [name=co]:checked')||{}).value,req:$('#s-req').value||TODAY,pages:$('#s-pages').value,kind:($('#sf [name=kind]:checked')||{}).value||'QME',spec:$('#s-spec').value,status:($('#sf [name=status]:checked')||{}).value,notes:$('#s-notes').value.trim()});
+  const upd=()=>$('#sT').textContent=money(suppFee(read()),1);$('#sf').addEventListener('input',upd);$('#sf').addEventListener('change',upd);upd();
   $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
   $('#saveS').onclick=()=>{const x=read();if(!x.ref){$('#s-ref').focus();toast('Add the applicant initials or a case number.');return}x.u=Date.now();const i=st.supps.findIndex(y=>y.id===x.id);if(i<0)st.supps.push(x);else st.supps[i]=x;save();closeSheet();route()};
   const d=$('#sdel');if(d)d.onclick=()=>{const i=st.supps.findIndex(y=>y.id===s.id),old=st.supps[i];st.supps.splice(i,1);tomb(old.id,'supplemental');save();closeSheet();route();toast('Request deleted.',()=>{st.supps.splice(i,0,Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})};
@@ -455,13 +479,14 @@ function setup(){
   const F=sched(TODAY);
   $('#feeNote').textContent=`For evaluations on or after ${fdate(F.from)}. Checked against the state's schedule every month; a new schedule applies only to cases on or after its start date.`;
   $('#fees').innerHTML=Object.entries(F.fees).map(([k,f])=>`<tr><td><b>${k}</b> <span class="mute">${CODES[k]}</span></td><td class="n">${money(f.fee,1)}</td><td class="n">${f.incl}</td></tr>`).join('');
-  $('#feeRules').innerHTML=[`Each page over the included amount: ${money(F.perPage,1)}`,`ML204 deposition: ${money(F.depoRate)} an hour, ${F.depoMin} hour minimum`,`Deposition cancelled with under ${F.lateDays} days' notice: ${F.lateHrs} hour flat`].map(t=>`<li>${t}</li>`).join('');
-  $('#s-admin').value=S.adminRate;
+  const M=Object.assign({},MODS,F.mods||{});
+  $('#feeRules').innerHTML=[`Each page over the included amount: ${money(F.perPage,1)}`,`ML204 testimony or deposition: ${money(F.depoRate)} an hour by the quarter hour, ${F.depoMin} hour minimum; cancelled with under ${F.lateDays} days' notice: ${F.lateHrs} hour`,`ML205 sub rosa review: ${money(F.subRosaRate||325)} an hour`,`-93 interpreter (ML201, ML202): adds ${Math.round(M.interp*100)}%`,`-94 AME (ML201 to ML203): adds ${Math.round(M.ame*100)}%`,`-96 psychiatry or psychology: × ${M.psych}; -97 toxicology and -98 oncology: × ${M.tox}`,`SIBTF evaluations use these same codes and rates`].map(t=>`<li>${t}</li>`).join('');
+  $('#s-spec-def').innerHTML=Object.entries(SPECS).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');$('#s-spec-def').value=S.spec||'std';
   syncUI();
 }
 $('#v-setup').addEventListener('input',e=>{const t=e.target,S=st.set;
   if(t.dataset.co){const c=S.cos[+t.dataset.co];c[t.dataset.k]=t.dataset.k==='pct'?Math.min(100,Math.max(0,+t.value||0)):t.value}
-  else if(t.id==='s-admin')S.adminRate=+t.value||0;
+  else if(t.id==='s-spec-def')S.spec=t.value;
   else return;
   S.u=Date.now();save()});
 $('#cos').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;const i=+b.dataset.rm,old=st.set.cos[i];if(st.cases.some(c=>c.co===old.id)){toast(`${old.name} has cases, so it stays. Rename it instead.`);return}st.set.cos.splice(i,1);st.set.u=Date.now();save();setup()});
@@ -469,7 +494,7 @@ $('#addCo').onclick=()=>{st.set.cos.push({id:uid(),name:'New company',pct:50});s
 function download(name,text,type){if(window.top!==window)return copy(text,'Downloads are off in this preview, so it was copied instead.');try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Downloaded '+name+'.')}catch(e){copy(text,'Download blocked here, so it was copied instead.')}}
 function copy(text,msg){(navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>toast(msg||'Copied. Paste it into Excel or Google Sheets.')).catch(()=>toast('Your browser blocked copying.'))}
 function csv(sep){const q=v=>{v=String(v??'');return sep===','&&/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v.replace(/\t|\n/g,' ')};
-  return [['Date','Applicant / case','Type','Company','City','Pages','Billed','Company share','Take-home','Status','Notes'],...st.cases.slice().sort((a,b)=>a.date<b.date?-1:1).map(c=>{const k=calc(c);return [c.date,c.ref,c.code,coOf(c.co).name,c.loc,c.pages,k.fee.toFixed(2),k.co.toFixed(2),k.take.toFixed(2),STATUS[c.status],c.notes]})].map(r=>r.map(q).join(sep)).join('\n')}
+  return [['Date','Applicant / case','Type','Company','City','Pages','Billed','Company share','Take-home','Status','Notes'],...st.cases.slice().sort((a,b)=>a.date<b.date?-1:1).map(c=>{const k=calc(c);return [c.date,c.ref,(c.kind==='OTHER'?'Other':(c.kind||'QME')+' '+c.code)+(c.spec&&c.spec!=='std'&&c.kind!=='OTHER'?' '+SPECSHORT[c.spec]:'')+(c.interp?' -93':''),coOf(c.co).name,c.loc,c.pages,k.fee.toFixed(2),k.co.toFixed(2),k.take.toFixed(2),STATUS[c.status],c.notes]})].map(r=>r.map(q).join(sep)).join('\n')}
 $('#csvBtn').onclick=()=>copy(csv('\t'));
 $('#dlCsv').onclick=()=>download('medlegal-ledger-cases-'+TODAY+'.csv',csv(','),'text/csv');
 $('#dlBackup').onclick=()=>download('medlegal-ledger-backup-'+TODAY+'.json',JSON.stringify(st,null,1),'application/json');
@@ -487,7 +512,7 @@ function toDate(v){if(v instanceof Date&&!isNaN(v))return ymd(v);v=String(v??'')
   if(m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
   if(m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/)){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+pad(m[1])+'-'+pad(m[2])}
   const d=new Date(v);return isNaN(d)?'':ymd(d)}
-function toCode(v,def){v=String(v||'');let m=v.match(/ML\s*-?\s*(20[0-4])/i);if(m)return 'ML'+m[1];if(/sibtf|subsequent injur/i.test(v))return 'SIBTF';if(/supp/i.test(v))return 'ML203';if(/depo|testimon/i.test(v))return 'ML204';if(/follow|re-?eval|re-?exam/i.test(v))return 'ML202';if(/missed|no.?show/i.test(v))return 'ML200';if(/compre|initial|new/i.test(v))return 'ML201';return def}
+function toCode(v,def){v=String(v||'');let m=v.match(/ML\s*-?\s*(20[0-4])/i);if(m)return 'ML'+m[1];if(/supp/i.test(v))return 'ML203';if(/depo|testimon/i.test(v))return 'ML204';if(/follow|re-?eval|re-?exam/i.test(v))return 'ML202';if(/missed|no.?show/i.test(v))return 'ML200';if(/compre|initial|new/i.test(v))return 'ML201';return def}
 const toNum=v=>{const n=parseFloat(String(v??'').replace(/[$,\s]/g,''));return isNaN(n)?'':n};
 function toCo(v,def){v=String(v||'').toLowerCase();if(!v)return def;const c=st.set.cos.find(o=>{const n=o.name.toLowerCase(),ini=n.split(/\s+/).map(w=>w[0]).join('');return o.id===v.trim()||ini===v.trim()||v.includes(n)||n.includes(v)||v.split(/\W+/).filter(w=>w.length>2).some(w=>n.replace(/\s/g,'').includes(w))});return c?c.id:def}
 function toStatus(v,date){v=String(v||'');if(/paid|remit|closed/i.test(v))return 'paid';if(/bill|submit|invoice|sent|pend/i.test(v))return 'billed';if(/report|draft|due|open/i.test(v))return 'report';return dayDiff(date,TODAY)<30?'report':'billed'}
@@ -504,7 +529,7 @@ function openImport(name,head,rows){
   <p class="mute" style="margin:8px 0 0">${esc(name)} · ${rows.length} rows. Match each item to a column in your file.</p>
   <form id="imf" novalidate>
     <div class="fl">If a row doesn't name the company<div class="chips">${st.set.cos.map((o,i)=>chip('dco',o.id,o.name,i===0)).join('')}</div></div>
-    <div class="fl">If a row doesn't name the type<div class="chips">${['ML201','ML202','ML203','SIBTF'].map(k=>chip('dcode',k,k,k==='ML201')).join('')}</div></div>
+    <div class="fl">If a row doesn't name the type<div class="chips">${['ML201','ML202','ML203','ML204'].map(k=>chip('dcode',k,k,k==='ML201')).join('')}</div></div>
     ${IMPF.map(([k,l])=>`<label class="fl">${l}${sel(k)}</label>`).join('')}
     <label style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" id="useAmt" style="width:22px;min-height:22px"> Use the billed amounts in the file instead of the fee schedule</label>
     <div id="imPrev"></div>
@@ -515,9 +540,9 @@ function openImport(name,head,rows){
     const g=(r,k)=>m[k]>=0?r[m[k]]:'',dco=($('#imf [name=dco]:checked')||{}).value,dcode=($('#imf [name=dcode]:checked')||{}).value,useAmt=$('#useAmt').checked;
     const seen=new Set(st.cases.map(c=>c.date+'|'+c.ref.toLowerCase()));let dup=0,bad=0;out=[];
     rows.forEach(r=>{const date=toDate(g(r,'date'));const ref=[g(r,'ref'),g(r,'ref2')].map(v=>String(v).trim()).filter(Boolean).join(' ');if(!date||!ref){bad++;return}
-      const code=toCode(g(r,'code'),dcode),amt=toNum(g(r,'amt'));
-      const c={id:uid(),u:Date.now(),date,ref,code,co:toCo(g(r,'co'),dco),loc:String(g(r,'loc')),pages:toNum(g(r,'pages')),hours:'',depo:'held',notice:'',amt:code==='SIBTF'?amt:'',adj:'',status:toStatus(g(r,'status'),date),notes:String(g(r,'notes'))};
-      if(useAmt&&amt!==''&&code!=='SIBTF')c.adj=+(amt-calc(c).fee).toFixed(2);
+      const rawType=String(g(r,'code'))+' '+String(g(r,'notes')),code=toCode(g(r,'code'),dcode),amt=toNum(g(r,'amt')),kind=/sibtf|subsequent injur/i.test(rawType)?'SIBTF':/\bAME\b|agreed/i.test(rawType)?'AME':'QME';
+      const c={id:uid(),u:Date.now(),kind,spec:st.set.spec||'std',interp:/interpret|-93/i.test(rawType),date,ref,code,co:toCo(g(r,'co'),dco),loc:String(g(r,'loc')),pages:toNum(g(r,'pages')),hours:'',depo:'held',notice:'',amt:'',adj:'',status:toStatus(g(r,'status'),date),notes:String(g(r,'notes'))};
+      if(useAmt&&amt!=='')c.adj=+(amt-calc(c).fee).toFixed(2);
       const key=date+'|'+ref.toLowerCase();if(seen.has(key)){dup++;return}seen.add(key);out.push(c)});
     $('#imPrev').innerHTML=out.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Applicant / case</th><th>Type</th><th class="n">Billed</th></tr></thead><tbody>${out.slice(0,6).map(c=>`<tr><td>${fdate(c.date)}</td><td>${esc(c.ref)}</td><td>${c.code}</td><td class="n">${money(calc(c).fee,1)}</td></tr>`).join('')}</tbody></table></div>${out.length>6?`<p class="mute" style="font-size:14px">and ${out.length-6} more</p>`:''}`:'<p class="empty">Nothing to import yet. Pick the date and applicant columns.</p>';
     $('#imSum').textContent=`${out.length} new case${out.length===1?'':'s'}`+(dup?` · ${dup} already logged`:'')+(bad?` · ${bad} without a date or applicant`:'');$('#imGo').disabled=!out.length};
@@ -542,6 +567,7 @@ function sync(manual){
   .then(r=>r.json()).then(j=>{if(!j||!j.ok)throw new Error(j&&j.error||'sync');
     const dels=(j.deleted||[]).concat(st.deleted||[]),gone={};dels.forEach(d=>gone[d.id]=1);
     st.cases=mergeRecs(j.cases||[],st.cases.filter(c=>!c.s),gone);st.supps=mergeRecs(j.supps||[],st.supps.filter(x=>!x.s),gone);
+    st.cases.forEach(c=>migrate(c,1));st.supps.forEach(x=>migrateSupp(x,1));
     const ids={};st.deleted=dels.filter(d=>!ids[d.id]&&(ids[d.id]=1));
     if(j.set&&(+j.set.u||0)>=(+st.set.u||0))st.set=Object.assign(DEF(),j.set);st.sample=false;
     try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
@@ -564,7 +590,7 @@ const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):
 /* ---------- shared ---------- */
 let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const u=$('#toastUndo');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?7000:3500)}
 function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplementals();if(v==='overview')overview();if(v==='cases')cases();if(v==='setup')setup()}
-window.__mll={calc,st:()=>st,DEF,sched};
+window.__mll={calc,st:()=>st,DEF,sched,migrate};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
 if(SY.key)sync();

@@ -3,15 +3,36 @@
     "from": "2021-04-01",
     "source": "8 CCR §9795, https://www.dir.ca.gov/t8/9795.html",
     "fees": {
-      "ML200": { "fee": 503.75, "incl": 200 },
-      "ML201": { "fee": 2015, "incl": 200 },
-      "ML202": { "fee": 1316.25, "incl": 200 },
-      "ML203": { "fee": 650, "incl": 50 }
+      "ML200": {
+        "fee": 503.75,
+        "incl": 200
+      },
+      "ML201": {
+        "fee": 2015,
+        "incl": 200
+      },
+      "ML202": {
+        "fee": 1316.25,
+        "incl": 200
+      },
+      "ML203": {
+        "fee": 650,
+        "incl": 50
+      }
     },
     "perPage": 3,
     "depoRate": 455,
     "depoMin": 2,
     "lateDays": 8,
-    "lateHrs": 1
+    "lateHrs": 1,
+    "subRosaRate": 325,
+    "mods": {
+      "interp": 0.1,
+      "ame": 0.35,
+      "psych": 2,
+      "tox": 1.5,
+      "onc": 1.5
+    },
+    "notes": "Modifiers apply to ML201-ML203 base fees only, not per-page charges. -93 interpreter (ML201, ML202) adds interp; -94 AME adds ame; -96 psych, -97 tox, -98 onc multiply the base (combined values are additive, e.g. -96 with -93 = 2.10). SIBTF evaluations bill under these same codes."
   }
 ]

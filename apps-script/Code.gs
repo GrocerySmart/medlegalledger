@@ -118,7 +118,8 @@ function write_(cases, supps, dels, set) {
   var when = function (u) { return u ? new Date(+u) : ''; };
   cases.sort(function (x, y) { return x.date < y.date ? 1 : -1; });
   put_(ss.getSheetByName('Cases'), CASE_COLS, cases.map(function (c) {
-    return [c.id, c.date, c.ref, c.code, c._co || c.co, c.loc || '', +c.pages || 0, +c._fee || 0, (+c._fee || 0) - (+c._take || 0), +c._take || 0, c.status, c.notes || '', when(c.u), JSON.stringify(c)];
+    var t = c.kind === 'OTHER' ? 'Other' : ((c.kind && c.kind !== 'QME' ? c.kind + ' ' : '') + c.code + (c.spec && c.spec !== 'std' ? ' ' + c.spec : '') + (c.interp ? ' -93' : ''));
+    return [c.id, c.date, c.ref, t, c._co || c.co, c.loc || '', +c.pages || 0, +c._fee || 0, (+c._fee || 0) - (+c._take || 0), +c._take || 0, c.status, c.notes || '', when(c.u), JSON.stringify(c)];
   }));
   supps.sort(function (x, y) { return x.req < y.req ? 1 : -1; });
   put_(ss.getSheetByName('Supplementals'), SUPP_COLS, supps.map(function (s) {

@@ -1,4 +1,4 @@
-// Retires the service worker left by the old version of MedLegal Ledger,
+// Retires the service worker left by the old version of MedLegal Tracker,
 // so browsers that cached the old app load the new site.
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (event) {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MedLegal Ledger</title>
+<title>MedLegal Tracker</title>
 <meta name="claude:search" content="A case and billing tracker for California medical-legal evaluators. Log each QME or IME evaluation, see the fee worked out from the ML200 to ML204 schedule with page overage, track supplemental report requests and report deadlines, and see billed versus take-home pay by month and by management company. Looks like a clean accounting ledger with a deep blue header, charts and a case table.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,9 +53,9 @@ button,select,input,textarea{font:inherit;color:inherit}
 </style>
 <header class="top">
   <div class="wrap">
-    <a class="logo" href="#overview" aria-label="MedLegal Ledger home">
+    <a class="logo" href="#overview" aria-label="MedLegal Tracker home">
       <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="2" width="24" height="26" rx="4" fill="#fff"/><rect x="3" y="2" width="6" height="26" rx="3" fill="#8cc3e6"/><path d="M13 10h10M13 15h10M13 20h6" stroke="#12344d" stroke-width="2.2" stroke-linecap="round"/><circle cx="23" cy="21" r="3" fill="#16804d"/></svg>
-      MedLegal Ledger
+      MedLegal Tracker
     </a>
     <nav class="tabs" aria-label="Sections">
       <a href="#overview" data-v="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Overview</a>
@@ -510,9 +510,9 @@ function copy(text,msg){(navigator.clipboard?navigator.clipboard.writeText(text)
 function csv(sep){const q=v=>{v=String(v??'');return sep===','&&/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v.replace(/\t|\n/g,' ')};
   return [['Date','Applicant / case','Type','Company','City','Pages','Billed','Company share','Take-home','Status','Notes'],...st.cases.slice().sort((a,b)=>a.date<b.date?-1:1).map(c=>{const k=calc(c);return [c.date,c.ref,(c.kind==='OTHER'?'Other':(c.kind||'QME')+' '+c.code)+(c.spec&&c.spec!=='std'&&c.kind!=='OTHER'?' '+SPECSHORT[c.spec]:'')+(c.interp?' -93':''),coOf(c.co).name,c.loc,c.pages,k.fee.toFixed(2),k.co.toFixed(2),k.take.toFixed(2),STATUS[c.status],c.notes]})].map(r=>r.map(q).join(sep)).join('\n')}
 $('#csvBtn').onclick=()=>copy(csv('\t'));
-$('#dlCsv').onclick=()=>download('medlegal-ledger-cases-'+TODAY+'.csv',csv(','),'text/csv');
-$('#dlBackup').onclick=()=>download('medlegal-ledger-backup-'+TODAY+'.json',JSON.stringify(st,null,1),'application/json');
-$('#restore').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);if(!Array.isArray(j.cases))throw 0;const old=st,now=Date.now();st=Object.assign({supps:[],deleted:[]},j);st.set=Object.assign(DEF(),j.set||{},{u:now});st.cases.forEach(c=>c.u=now);st.supps.forEach(x=>x.u=now);st.sample=false;save();route();toast(`Restored ${st.cases.length} cases.`,()=>{st=old;save();route()})}).catch(()=>toast('That file is not a MedLegal Ledger backup.'));e.target.value=''};
+$('#dlCsv').onclick=()=>download('medlegal-tracker-cases-'+TODAY+'.csv',csv(','),'text/csv');
+$('#dlBackup').onclick=()=>download('medlegal-tracker-backup-'+TODAY+'.json',JSON.stringify(st,null,1),'application/json');
+$('#restore').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);if(!Array.isArray(j.cases))throw 0;const old=st,now=Date.now();st=Object.assign({supps:[],deleted:[]},j);st.set=Object.assign(DEF(),j.set||{},{u:now});st.cases.forEach(c=>c.u=now);st.supps.forEach(x=>x.u=now);st.sample=false;save();route();toast(`Restored ${st.cases.length} cases.`,()=>{st=old;save();route()})}).catch(()=>toast('That file is not a MedLegal Tracker backup.'));e.target.value=''};
 $('#clearSample').onclick=()=>{const old={cases:st.cases,supps:st.supps};st.cases.forEach(c=>tomb(c.id,'case'));st.supps.forEach(x=>tomb(x.id,'supplemental'));st.cases=[];st.supps=[];st.sample=false;save();route();toast('All cases cleared.',()=>{const now=Date.now(),re=x=>Object.assign({},x,{id:uid(),u:now});st.cases=old.cases.map(re);st.supps=old.supps.map(re);save();route()})};
 
 /* ---------- import ---------- */
@@ -644,7 +644,7 @@ function openStatement(name,S){
   const mdp=st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0];
   const dedEach=S.rows.length?+(S.dedTotal/S.rows.length).toFixed(2):0;
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import payment statement</h2><button class="btn sm" type="button" data-close>Close</button></div>
-  <p class="mute" style="margin:8px 0 0">${esc(name)}${S.month?' · '+esc(S.month):''} · ${S.rows.length} bill${S.rows.length===1?'':'s'}${S.dedTotal?` · ${money(S.dedTotal,1)} taken off (${esc(S.deds.map(d=>d.label).join('; ').slice(0,90))})`:''}. Cases already in your ledger are marked paid with the actual amounts; others are added as paid. Names become initials.</p>
+  <p class="mute" style="margin:8px 0 0">${esc(name)}${S.month?' · '+esc(S.month):''} · ${S.rows.length} bill${S.rows.length===1?'':'s'}${S.dedTotal?` · ${money(S.dedTotal,1)} taken off (${esc(S.deds.map(d=>d.label).join('; ').slice(0,90))})`:''}. Cases already logged are marked paid with the actual amounts; others are added as paid. Names become initials.</p>
   <form id="stf" novalidate><div class="fl">Management company<div class="chips">${st.set.cos.map(o=>chip('sco',o.id,o.name,S.isMdp?o===mdp:o===st.set.cos[0])).join('')}</div></div><div id="stList"></div></form>
   <div class="calc"><div class="r"><span>Paid to you on this statement</span><span class="num" id="stPay"></span></div><div class="big"><span id="stSum"></span></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="stGo">Import</button></div></div>`);
   let plan=[];

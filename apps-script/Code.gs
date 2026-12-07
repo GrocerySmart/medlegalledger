@@ -1,14 +1,14 @@
 /**
- * MedLegal Ledger sync service.
- * A Google Apps Script web app that keeps MedLegal Ledger's cases, supplemental
+ * MedLegal Tracker sync service.
+ * A Google Apps Script web app that keeps MedLegal Tracker's cases, supplemental
  * requests and settings in a private Google Sheet, so phone and laptop match.
  *
  * One-time setup (in the Apps Script editor, signed in as the sheet's owner):
- *  1. Run `setup`. It creates the "MedLegal Ledger Data" sheet (or reuses the one in
+ *  1. Run `setup`. It creates the "MedLegal Tracker Data" sheet (or reuses the one in
  *     SHEET_ID) and a private sync code, both saved in Script Properties.
  *     The sync code is printed in the execution log.
  *  2. Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone.
- *  3. In MedLegal Ledger > Settings > Sync, paste the web app address and the sync code.
+ *  3. In MedLegal Tracker > Settings > Sync, paste the web app address and the sync code.
  *
  * Nothing here is secret except the sync code, which lives only in Script Properties
  * and on your own devices. Never paste it into the website's code or GitHub.
@@ -25,7 +25,7 @@ function setup() {
   var id = p.getProperty('SHEET_ID');
   var ss;
   try { ss = id ? SpreadsheetApp.openById(id) : null; } catch (e) { ss = null; }
-  if (!ss) { ss = SpreadsheetApp.create('MedLegal Ledger Data'); p.setProperty('SHEET_ID', ss.getId()); }
+  if (!ss) { ss = SpreadsheetApp.create('MedLegal Tracker Data'); p.setProperty('SHEET_ID', ss.getId()); }
   tab_(ss, 'Cases', CASE_COLS);
   tab_(ss, 'Supplementals', SUPP_COLS);
   tab_(ss, 'Deleted', DEL_COLS);

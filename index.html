@@ -145,7 +145,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}.stack td:empty{display:none}tfoot td::before{content:attr(data-l)}.stack tfoot tr{border-top:2px solid var(--ink)}tfoot td{border-top:0}}
 </style>
 <section class="view" id="v-cases"><div class="wrap">
-  <div class="head"><h1>Cases</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn" style="display:inline-flex;align-items:center">Import from Excel or CSV<input type="file" id="imp" accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv" hidden></label><button class="btn" id="csvBtn">Copy as spreadsheet rows</button><button class="btn pri" id="newCase2">+ New case</button></div></div>
+  <div class="head"><h1>Cases</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn" style="display:inline-flex;align-items:center">Import agenda or spreadsheet<input type="file" id="imp" accept=".pdf,.csv,.tsv,.txt,.xlsx,.xls,text/csv,application/pdf" hidden></label><button class="btn" id="csvBtn">Copy as spreadsheet rows</button><button class="btn pri" id="newCase2">+ New case</button></div></div>
   <div class="filters">
     <input class="q" id="q" type="search" placeholder="Search applicant, case number, city, notes" aria-label="Search cases">
     <select id="fm" aria-label="Month"></select>
@@ -183,7 +183,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 @media(max-width:860px){.set{grid-template-columns:minmax(0,1fr)}}
 .fl{display:grid;gap:6px;font-size:14px;color:var(--mute);font-weight:600}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.coRow{display:grid;grid-template-columns:minmax(0,1fr) 6.5em 44px;gap:8px;margin-bottom:8px;align-items:center}
+.coRow{display:grid;grid-template-columns:minmax(0,1fr) 5.5em 6em 44px;gap:8px;margin-bottom:8px;align-items:center}
 .feeT td{padding:6px 6px}.feeT input{min-height:40px;padding:6px 8px;text-align:right}
 .stack2{display:flex;gap:8px;flex-wrap:wrap}
 .x{background:none;border:1px solid var(--line);border-radius:8px;min-height:44px;cursor:pointer;color:var(--mute)}
@@ -193,7 +193,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
   <div class="set">
     <div class="panel">
       <h2>Management companies</h2>
-      <p class="mute" style="margin:0 0 12px;font-size:15px">The percentage is the part of each bill that comes to you.</p>
+      <p class="mute" style="margin:0 0 12px;font-size:15px">The percentage is the part of each bill that comes to you. "$ off per bill" is any flat charge taken from each payment, like MD Panel's $9 malpractice insurance.</p>
       <div id="cos"></div>
       <button class="btn sm" id="addCo">+ Add company</button>
       <h2 style="margin-top:28px">Your specialty</h2>
@@ -269,19 +269,32 @@ const mkey=s=>String(s).slice(0,7);
 const mlab=k=>MON[+k.slice(5)-1]+' '+k.slice(0,4);
 const fdate=s=>{const d=pd(s);return MON[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear()};
 const uid=()=>Math.random().toString(36).slice(2,10);
+/* Applicants are stored by initials only. Full or partial names become initials; case numbers are kept. */
+function initials(name){name=String(name||'').replace(/\s+/g,' ').trim();if(!name)return '';
+  let first='',last=name;if(name.includes(',')){const k=name.indexOf(',');last=name.slice(0,k);first=name.slice(k+1)}else{const w=name.split(' ');if(w.length>1){first=w.slice(0,-1).join(' ');last=w[w.length-1]}}
+  const lt=t=>t.split(/[\s.\-']+/).filter(w=>/^[A-Za-z]/.test(w)).map(w=>w[0].toUpperCase()+'.').join('');return lt(first)+lt(last)}
+function cleanRef(ref){let t=' '+String(ref||'')+' ';const keep=[];
+  t=t.replace(/\(sample\)/gi,()=>{keep.push('(sample)');return ' '});
+  t=t.replace(/\b(ADJ)\s*(\d+)/gi,(m,a,d)=>{keep.push('ADJ'+d);return ' '});
+  t=t.replace(/\S*\d\S*/g,m=>{keep.push(m.replace(/[,;]+$/,''));return ' '});
+  const nm=t.replace(/\s+/g,' ').trim(),toks=nm.split(/[\s.,]+/).filter(Boolean);
+  const ini=!toks.length?'':toks.every(w=>w.length===1)?toks.map(w=>w.toUpperCase()+'.').join(''):initials(nm);
+  return [ini,...keep].filter(Boolean).join(' ')}
+const iniOf=ref=>(cleanRef(ref).split(' ')[0]||'').replace(/[^A-Z]/g,'');
 const CODES={ML201:'Comprehensive',ML202:'Follow-up',ML203:'Supplemental',ML204:'Testimony / deposition',ML205:'Sub rosa review',ML200:'Missed appointment'};
 const KINDS={QME:'QME',AME:'AME',SIBTF:'SIBTF',OTHER:'Other / outside California'};
 const SPECS={std:'Standard: no specialty modifier (chiropractic, orthopedics and most specialties)',psych:'Psychiatry or psychology (-96, when the psych evaluation is the primary focus)',tox:'Toxicology (-97, when toxicology is the primary focus)',onc:'Oncology (-98, when oncology is the primary focus)'};
 const SPECSHORT={std:'Standard',psych:'Psych -96',tox:'Toxicology -97',onc:'Oncology -98'};
 const STATUS={report:'Report due',billed:'Billed',paid:'Paid'};
 const SST=[['req','Requested'],['work','In progress'],['served','Served'],['billed','Billed']];
-const DEF=()=>({cos:[{id:'mdp',name:'MD Panel',pct:50},{id:'scs',name:'Support Claim Services',pct:60}],spec:'std',u:0});
+const DEF=()=>({cos:[{id:'mdp',name:'MD Panel',pct:50,perBill:9},{id:'scs',name:'Support Claim Services',pct:60,perBill:0}],spec:'std',u:0});
 const MODS={interp:.1,ame:.35,psych:2,tox:1.5,onc:1.5};
 let FEES=[{from:'2021-04-01',source:'8 CCR §9795',fees:{ML200:{fee:503.75,incl:200},ML201:{fee:2015,incl:200},ML202:{fee:1316.25,incl:200},ML203:{fee:650,incl:50}},perPage:3,depoRate:455,depoMin:2,lateDays:8,lateHrs:1,subRosaRate:325,mods:MODS}];
 const sched=d=>FEES.filter(x=>x.from<=(d||TODAY)).sort((a,b)=>a.from<b.from?1:-1)[0]||FEES[0];
 /* Older records: "SIBTF" used to be its own type; it is a case type billed under the ML codes. */
-function migrate(c,stamp){let ch=false;if(c.code==='SIBTF'){c.kind='SIBTF';c.code='ML201';c.amt='';ch=true}if(!c.kind){c.kind='QME';ch=true}if(!c.spec){c.spec='std';ch=true}if(ch&&stamp)c.u=Date.now();return c}
-function migrateSupp(x,stamp){let ch=false;if(!x.kind){x.kind='QME';ch=true}if(!x.spec){x.spec='std';ch=true}if(ch&&stamp)x.u=Date.now();return x}
+function migrate(c,stamp){let ch=false;if(c.code==='SIBTF'){c.kind='SIBTF';c.code='ML201';c.amt='';ch=true}if(!c.kind){c.kind='QME';ch=true}if(!c.spec){c.spec='std';ch=true}const r=cleanRef(c.ref);if(r&&r!==c.ref){c.ref=r;ch=true}if(ch&&stamp)c.u=Date.now();return c}
+function migrateSet(S){let ch=false;(S.cos||[]).forEach(c=>{if(c.perBill==null){c.perBill=/md\s*panel|mdp/i.test(c.name)?9:0;ch=true}});if(S.adminRate!=null){delete S.adminRate;ch=true}if(ch)S.u=Date.now();return S}
+function migrateSupp(x,stamp){let ch=false;if(!x.kind){x.kind='QME';ch=true}if(!x.spec){x.spec='std';ch=true}const r=cleanRef(x.ref);if(r&&r!==x.ref){x.ref=r;ch=true}if(ch&&stamp)x.u=Date.now();return x}
 const KEY='mll-v2';
 let st;
 
@@ -289,7 +302,7 @@ function sample(){
   const mk=(ago,code,co,pages,status,ref,loc)=>({id:uid(),kind:'QME',spec:'std',interp:false,date:addDays(TODAY,-ago),code,co,ref,loc,pages,hours:'',depo:'held',notice:'',amt:'',adj:'',status,notes:'Sample case',s:1});
   return {set:DEF(),cases:[mk(5,'ML201','mdp',340,'report','A.B. (sample) ADJ12345678','Fresno'),mk(40,'ML202','scs',150,'billed','C.D. (sample) ADJ87654321','Sacramento')],supps:[],deleted:[],sample:true};
 }
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.cases)&&!(j.sample&&j.cases.length>2&&j.cases.every(c=>c.s))){j.set=Object.assign(DEF(),j.set||{});j.supps=j.supps||[];j.deleted=j.deleted||[];j.cases.forEach(c=>migrate(c,1));j.supps.forEach(x=>migrateSupp(x,1));return j}}catch(e){}return sample()}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.cases)&&!(j.sample&&j.cases.length>2&&j.cases.every(c=>c.s))){j.set=migrateSet(Object.assign(DEF(),j.set||{}));j.supps=j.supps||[];j.deleted=j.deleted||[];j.cases.forEach(c=>migrate(c,1));j.supps.forEach(x=>migrateSupp(x,1));return j}}catch(e){}return sample()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}queueSync()}
 const tomb=(id,kind)=>(st.deleted=st.deleted||[]).push({id,kind,at:new Date().toISOString()});
 st=load();
@@ -312,8 +325,8 @@ function calc(c){
   }else if(c.code==='ML205'){const r=S.subRosaRate||325,h=qh(c.hours);base=r*h;note=`${h} hr of recordings × ${money(r)}`}
   else{const f=S.fees[c.code],M=mult(c,S);base=f.fee*M.m;const x=Math.max(0,(+c.pages||0)-f.incl);over=x*S.perPage;
     note=(M.m!==1?`${money(f.fee,1)} × ${M.m} (${M.parts.join(', ')})`:`${c.code} ${money(f.fee,1)}`)+(x?` + ${x.toLocaleString()} pages over ${f.incl} × ${money(S.perPage)}`:'')}
-  const fee=base+over+(+c.adj||0),pct=coOf(c.co).pct,take=fee*pct/100;
-  return {base,over,fee,take,co:fee-take,note,pct};
+  const fee=base+over+(+c.adj||0),CO=coOf(c.co),pct=CO.pct,ded=c.ded!=null&&c.ded!==''?+c.ded:(fee>0?(+CO.perBill||0):0),gross=c.payable!=null&&c.payable!==''?+c.payable:fee*pct/100,take=gross-ded;
+  return {base,over,fee,take,co:fee-take,note,pct,ded,gross,actual:c.payable!=null&&c.payable!==''};
 }
 const overPages=c=>{if(c.kind==='OTHER')return 0;const f=sched(c.date).fees[c.code];return f?Math.max(0,(+c.pages||0)-f.incl):0};
 const kindTag=c=>c.kind&&c.kind!=='QME'?(c.kind==='OTHER'?'Other':c.kind)+' ':'';
@@ -409,7 +422,7 @@ function openCase(c){
     <label data-show="interp" style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" id="f-interp" ${c.interp?'checked':''} style="width:22px;min-height:22px"> Interpreter or communication barrier (-93, adds 10%)</label>
     <div class="fl">Company<div class="chips">${st.set.cos.map(o=>chip('co',o.id,o.name+' ('+o.pct+'%)',c.co===o.id)).join('')}</div></div>
     <div class="two"><label class="fl">Date seen<input id="f-date" type="date" value="${esc(c.date)}" required></label><label class="fl">Office or city<input id="f-loc" value="${esc(c.loc)}" placeholder="Fresno"></label></div>
-    <label class="fl">Applicant and case number <span class="hint">Initials are enough</span><input id="f-ref" value="${esc(c.ref)}" placeholder="J.R. ADJ12345678" autofocus></label>
+    <label class="fl">Applicant initials and case number <span class="hint">Initials only: a full name is turned into initials when you save</span><input id="f-ref" value="${esc(c.ref)}" placeholder="J.R. ADJ12345678" autofocus autocomplete="off"></label>
     <label class="fl" data-show="pages">Pages of records reviewed<input id="f-pages" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.pages)}" placeholder="0"></label>
     <div data-show="depo" class="fl">Deposition<div class="chips">${chip('depo','held','Took place',c.depo!=='cancel')}${chip('depo','cancel','Cancelled',c.depo==='cancel')}</div></div>
     <label class="fl" data-show="hours"><span id="hLab">Hours of testimony</span> <span class="hint">Billed by the quarter hour</span><input id="f-hours" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(c.hours)}"></label>
@@ -420,15 +433,15 @@ function openCase(c){
     <label class="fl">Notes<textarea id="f-notes" rows="2">${esc(c.notes)}</textarea></label>
     ${isNew?'':'<button type="button" class="btn sm" id="del" style="color:var(--flag);justify-self:start">Delete this case</button>'}
   </form>
-  <div class="calc"><div class="r"><span id="cN"></span><span class="num" id="cB"></span></div><div class="r"><span>Company share</span><span class="num" id="cC"></span></div><div class="big"><span>You take home</span><b id="cT"></b></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="saveC">${isNew?'Save case':'Save changes'}</button></div></div>`);
+  <div class="calc"><div class="r"><span id="cN"></span><span class="num" id="cB"></span></div><div class="r"><span>Company share</span><span class="num" id="cC"></span></div><div class="r" id="cDrow"><span>Per-bill charge</span><span class="num" id="cD"></span></div><div class="big"><span>You take home</span><b id="cT"></b></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="saveC">${isNew?'Save case':'Save changes'}</button></div></div>`);
   const read=()=>{const v=n=>(document.querySelector(`#cf [name=${n}]:checked`)||{}).value;return Object.assign({},c,{kind:v('kind')||'QME',spec:$('#f-spec').value,interp:$('#f-interp').checked,code:v('code'),co:v('co'),depo:v('depo')||'held',status:v('status'),date:$('#f-date').value||TODAY,loc:$('#f-loc').value.trim(),ref:$('#f-ref').value.trim(),pages:$('#f-pages').value,hours:$('#f-hours').value,notice:$('#f-notice').value,amt:$('#f-amt').value,adj:$('#f-adj').value,notes:$('#f-notes').value.trim()})};
   const upd=()=>{const x=read(),k=calc(x),oth=x.kind==='OTHER',dep=!oth&&x.code==='ML204',sr=!oth&&x.code==='ML205',ev=!oth&&['ML201','ML202','ML203'].includes(x.code);
     const show={code:!oth,spec:ev,interp:ev&&x.code!=='ML203',pages:!oth&&!dep&&!sr,depo:dep,hours:(dep&&x.depo!=='cancel')||sr,notice:dep&&x.depo==='cancel',amt:oth};
     $('#hLab').textContent=sr?'Hours of recordings reviewed':'Hours of testimony';
     $$('#cf [data-show]').forEach(e=>e.hidden=!show[e.dataset.show]);
-    $('#cN').textContent=k.note;$('#cB').textContent=money(k.fee,1)+' billed';$('#cC').textContent=money(k.co,1)+' ('+(100-k.pct)+'%)';$('#cT').textContent=money(k.take,1)};
+    $('#cN').textContent=k.note;$('#cB').textContent=money(k.fee,1)+' billed';$('#cC').textContent=money(k.fee-k.gross,1)+(k.actual?' (from statement)':' ('+(100-k.pct)+'%)');$('#cD').textContent='−'+money(k.ded,1);$('#cDrow').hidden=!k.ded;$('#cT').textContent=money(k.take,1)};
   $('#cf').addEventListener('input',upd);$('#cf').addEventListener('change',upd);upd();
-  $('#saveC').onclick=()=>{const x=read();if(!x.ref){$('#f-ref').focus();$('#f-ref').setAttribute('aria-invalid','true');toast('Add the applicant initials or a case number.');return}
+  $('#saveC').onclick=()=>{const x=read();x.ref=cleanRef(x.ref);if(!x.ref){$('#f-ref').focus();$('#f-ref').setAttribute('aria-invalid','true');toast('Add the applicant initials or a case number.');return}
     x.u=Date.now();const i=st.cases.findIndex(y=>y.id===x.id);if(i<0)st.cases.push(x);else st.cases[i]=x;save();closeSheet();route();toast(isNew?`Saved. ${money(calc(x).take,1)} take-home.`:'Changes saved.')};
   $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
   const d=$('#del');if(d)d.onclick=()=>{const i=st.cases.findIndex(y=>y.id===c.id),old=st.cases[i];st.cases.splice(i,1);tomb(old.id,'case');save();closeSheet();route();toast('Case deleted.',()=>{st.cases.splice(i,0,Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})};
@@ -455,7 +468,7 @@ function openSupp(s){
   const isNew=!s;s=s||{id:uid(),kind:'QME',spec:st.set.spec||'std',ref:'',co:st.set.cos[0]?.id,req:TODAY,pages:'',status:'req',notes:''};
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h2 id="shT">${isNew?'New supplemental request':'Edit request'}</h2><button class="btn sm" type="button" data-close>Close</button></div>
   <form id="sf" novalidate>
-    <label class="fl">Applicant and case number<input id="s-ref" value="${esc(s.ref)}" autofocus></label>
+    <label class="fl">Applicant initials and case number<input id="s-ref" value="${esc(s.ref)}" autofocus autocomplete="off"></label>
     <div class="fl">Company<div class="chips">${st.set.cos.map(o=>chip('co',o.id,o.name,s.co===o.id)).join('')}</div></div>
     <div class="two"><label class="fl">Date requested<input id="s-req" type="date" value="${esc(s.req)}"></label><label class="fl">Pages to review<input id="s-pages" type="number" min="0" inputmode="numeric" value="${esc(s.pages)}"></label></div>
     <div class="fl">Case type<div class="chips">${['QME','AME','SIBTF'].map(k=>chip('kind',k,KINDS[k],(s.kind||'QME')===k)).join('')}</div></div>
@@ -468,7 +481,7 @@ function openSupp(s){
   const read=()=>Object.assign({},s,{ref:$('#s-ref').value.trim(),co:($('#sf [name=co]:checked')||{}).value,req:$('#s-req').value||TODAY,pages:$('#s-pages').value,kind:($('#sf [name=kind]:checked')||{}).value||'QME',spec:$('#s-spec').value,status:($('#sf [name=status]:checked')||{}).value,notes:$('#s-notes').value.trim()});
   const upd=()=>$('#sT').textContent=money(suppFee(read()),1);$('#sf').addEventListener('input',upd);$('#sf').addEventListener('change',upd);upd();
   $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
-  $('#saveS').onclick=()=>{const x=read();if(!x.ref){$('#s-ref').focus();toast('Add the applicant initials or a case number.');return}x.u=Date.now();const i=st.supps.findIndex(y=>y.id===x.id);if(i<0)st.supps.push(x);else st.supps[i]=x;save();closeSheet();route()};
+  $('#saveS').onclick=()=>{const x=read();x.ref=cleanRef(x.ref);if(!x.ref){$('#s-ref').focus();toast('Add the applicant initials or a case number.');return}x.u=Date.now();const i=st.supps.findIndex(y=>y.id===x.id);if(i<0)st.supps.push(x);else st.supps[i]=x;save();closeSheet();route()};
   const d=$('#sdel');if(d)d.onclick=()=>{const i=st.supps.findIndex(y=>y.id===s.id),old=st.supps[i];st.supps.splice(i,1);tomb(old.id,'supplemental');save();closeSheet();route();toast('Request deleted.',()=>{st.supps.splice(i,0,Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})};
 }
 $('#newSupp').onclick=()=>openSupp();
@@ -476,7 +489,7 @@ $('#newSupp').onclick=()=>openSupp();
 /* ---------- settings ---------- */
 function setup(){
   const S=st.set;
-  $('#cos').innerHTML=S.cos.map((c,i)=>`<div class="coRow"><input data-co="${i}" data-k="name" value="${esc(c.name)}" aria-label="Company name"><input data-co="${i}" data-k="pct" type="number" min="0" max="100" value="${esc(c.pct)}" aria-label="Percent to you" inputmode="numeric"><button class="x" data-rm="${i}" aria-label="Remove ${esc(c.name)}" ${S.cos.length<2?'disabled':''}>✕</button></div>`).join('');
+  $('#cos').innerHTML=`<div class="coRow mute" style="font-size:13px;margin-bottom:2px"><span>Company</span><span>% to you</span><span>$ off per bill</span><span></span></div>`+S.cos.map((c,i)=>`<div class="coRow"><input data-co="${i}" data-k="name" value="${esc(c.name)}" aria-label="Company name"><input data-co="${i}" data-k="pct" type="number" min="0" max="100" value="${esc(c.pct)}" aria-label="Percent to you" inputmode="numeric"><input data-co="${i}" data-k="perBill" type="number" min="0" step="0.01" value="${esc(c.perBill||0)}" aria-label="Dollars taken off each bill, like malpractice insurance" inputmode="decimal"><button class="x" data-rm="${i}" aria-label="Remove ${esc(c.name)}" ${S.cos.length<2?'disabled':''}>✕</button></div>`).join('');
   const F=sched(TODAY);
   $('#feeNote').textContent=`For evaluations on or after ${fdate(F.from)}. Checked against the state's schedule every month; a new schedule applies only to cases on or after its start date.`;
   $('#fees').innerHTML=Object.entries(F.fees).map(([k,f])=>`<tr><td><b>${k}</b> <span class="mute">${CODES[k]}</span></td><td class="n">${money(f.fee,1)}</td><td class="n">${f.incl}</td></tr>`).join('');
@@ -486,7 +499,7 @@ function setup(){
   syncUI();
 }
 $('#v-setup').addEventListener('input',e=>{const t=e.target,S=st.set;
-  if(t.dataset.co){const c=S.cos[+t.dataset.co];c[t.dataset.k]=t.dataset.k==='pct'?Math.min(100,Math.max(0,+t.value||0)):t.value}
+  if(t.dataset.co){const c=S.cos[+t.dataset.co];c[t.dataset.k]=t.dataset.k==='pct'?Math.min(100,Math.max(0,+t.value||0)):t.dataset.k==='perBill'?Math.max(0,+t.value||0):t.value}
   else if(t.id==='s-spec-def')S.spec=t.value;
   else return;
   S.u=Date.now();save()});
@@ -513,7 +526,7 @@ function toDate(v){if(v instanceof Date&&!isNaN(v))return ymd(v);v=String(v??'')
   if(m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
   if(m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/)){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+pad(m[1])+'-'+pad(m[2])}
   const d=new Date(v);return isNaN(d)?'':ymd(d)}
-function toCode(v,def){v=String(v||'');let m=v.match(/ML\s*-?\s*(20[0-4])/i);if(m)return 'ML'+m[1];if(/supp/i.test(v))return 'ML203';if(/depo|testimon/i.test(v))return 'ML204';if(/follow|re-?eval|re-?exam/i.test(v))return 'ML202';if(/missed|no.?show/i.test(v))return 'ML200';if(/compre|initial|new/i.test(v))return 'ML201';return def}
+function toCode(v,def){v=String(v||'');let m=v.match(/ML\s*-?\s*(20[0-4])/i);if(m)return 'ML'+m[1];if(/supp/i.test(v))return 'ML203';if(/depo|testimon/i.test(v))return 'ML204';if(/follow|re-?eval|re-?exam/i.test(v))return 'ML202';if(/missed|fail|no.?show/i.test(v))return 'ML200';if(/compre|initial|new/i.test(v))return 'ML201';return def}
 const toNum=v=>{const n=parseFloat(String(v??'').replace(/[$,\s]/g,''));return isNaN(n)?'':n};
 function toCo(v,def){v=String(v||'').toLowerCase();if(!v)return def;const c=st.set.cos.find(o=>{const n=o.name.toLowerCase(),ini=n.split(/\s+/).map(w=>w[0]).join('');return o.id===v.trim()||ini===v.trim()||v.includes(n)||n.includes(v)||v.split(/\W+/).filter(w=>w.length>2).some(w=>n.replace(/\s/g,'').includes(w))});return c?c.id:def}
 function toStatus(v,date){v=String(v||'');if(/paid|remit|closed/i.test(v))return 'paid';if(/bill|submit|invoice|sent|pend/i.test(v))return 'billed';if(/report|draft|due|open/i.test(v))return 'report';return dayDiff(date,TODAY)<30?'report':'billed'}
@@ -521,6 +534,7 @@ $('#imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   const go=rows=>{rows=rows.map(r=>r.map(v=>v instanceof Date?v:String(v??'').trim())).filter(r=>r.some(v=>v!==''));
     const hi=rows.findIndex(r=>r.filter(v=>v!=='').length>=3);if(hi<0||rows.length<hi+2){toast("Couldn't find a header row and cases in that file.");return}
     openImport(f.name,rows[hi].map((h,i)=>String(h)||'Column '+(i+1)),rows.slice(hi+1))};
+  if(/\.pdf$/i.test(f.name)){pdfPages(f).then(pages=>{const stmt=parseStatement(pages);if(stmt){if(!stmt.rows.length){toast("Couldn't find any bills in that statement.");return}openStatement(f.name,stmt);return}const blocks=parseAgenda(pages);if(!blocks.length){toast("Couldn't find any appointments in that PDF.");return}openAgenda(f.name,blocks,pages.some(p=>p.items.some(i=>/mdpanel/i.test(i.s))))}).catch(()=>toast("Couldn't read that PDF. Check your connection and try again."));return}
   if(/\.xlsx?$/i.test(f.name))loadXLSX().then(X=>f.arrayBuffer().then(b=>{const wb=X.read(b,{type:'array',cellDates:true});go(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}))})).catch(()=>toast("Couldn't read that Excel file. Try saving it as CSV."));
   else f.text().then(t=>go(parseCSV(t))).catch(()=>toast("Couldn't read that file."))};
 function openImport(name,head,rows){
@@ -539,17 +553,116 @@ function openImport(name,head,rows){
   let out=[];
   const build=()=>{const m={};$$('#imf [data-map]').forEach(x=>m[x.dataset.map]=x.value===''?-1:+x.value);
     const g=(r,k)=>m[k]>=0?r[m[k]]:'',dco=($('#imf [name=dco]:checked')||{}).value,dcode=($('#imf [name=dcode]:checked')||{}).value,useAmt=$('#useAmt').checked;
-    const seen=new Set(st.cases.map(c=>c.date+'|'+c.ref.toLowerCase()));let dup=0,bad=0;out=[];
-    rows.forEach(r=>{const date=toDate(g(r,'date'));const ref=[g(r,'ref'),g(r,'ref2')].map(v=>String(v).trim()).filter(Boolean).join(' ');if(!date||!ref){bad++;return}
+    const seenList=st.cases.map(c=>({date:c.date,ref:c.ref}));let dup=0,bad=0;out=[];
+    rows.forEach(r=>{const date=toDate(g(r,'date'));const ref=cleanRef([g(r,'ref'),g(r,'ref2')].map(v=>String(v).trim()).filter(Boolean).join(' '));if(!date||!ref){bad++;return}
       const rawType=String(g(r,'code'))+' '+String(g(r,'notes')),code=toCode(g(r,'code'),dcode),amt=toNum(g(r,'amt')),kind=/sibtf|subsequent injur/i.test(rawType)?'SIBTF':/\bAME\b|agreed/i.test(rawType)?'AME':'QME';
       const c={id:uid(),u:Date.now(),kind,spec:st.set.spec||'std',interp:/interpret|-93/i.test(rawType),date,ref,code,co:toCo(g(r,'co'),dco),loc:String(g(r,'loc')),pages:toNum(g(r,'pages')),hours:'',depo:'held',notice:'',amt:'',adj:'',status:toStatus(g(r,'status'),date),notes:String(g(r,'notes'))};
       if(useAmt&&amt!=='')c.adj=+(amt-calc(c).fee).toFixed(2);
-      const key=date+'|'+ref.toLowerCase();if(seen.has(key)){dup++;return}seen.add(key);out.push(c)});
+      if(seenList.some(x=>x.date===date&&sameApp(x.ref,ref))){dup++;return}seenList.push({date,ref});out.push(c)});
     $('#imPrev').innerHTML=out.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Applicant / case</th><th>Type</th><th class="n">Billed</th></tr></thead><tbody>${out.slice(0,6).map(c=>`<tr><td>${fdate(c.date)}</td><td>${esc(c.ref)}</td><td>${c.code}</td><td class="n">${money(calc(c).fee,1)}</td></tr>`).join('')}</tbody></table></div>${out.length>6?`<p class="mute" style="font-size:14px">and ${out.length-6} more</p>`:''}`:'<p class="empty">Nothing to import yet. Pick the date and applicant columns.</p>';
     $('#imSum').textContent=`${out.length} new case${out.length===1?'':'s'}`+(dup?` · ${dup} already logged`:'')+(bad?` · ${bad} without a date or applicant`:'');$('#imGo').disabled=!out.length};
   $('#imf').addEventListener('input',build);$('#imf').addEventListener('change',build);build();
   $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
   $('#imGo').onclick=()=>{if(!out.length)return;if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}const n=out.length,ids=out.map(c=>c.id);st.cases.push(...out);save();closeSheet();route();toast(`Imported ${n} cases.`,()=>{st.cases=st.cases.filter(c=>!ids.includes(c.id));ids.forEach(id=>tomb(id,'case'));save();route()})};
+}
+
+/* ---------- agenda PDF import (read in the browser; the file never leaves the device) ---------- */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.2.108/';let pdfjsP=null;
+function loadPdfjs(){return pdfjsP||(pdfjsP=import(PDFJS+'pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.mjs';return m}).catch(e=>{pdfjsP=null;throw e}))}
+async function pdfPages(file){const lib=await loadPdfjs(),doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,pages=[];
+  for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();pages.push({items:tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str,x:i.transform[4],w:i.width||0,top:vp.height-i.transform[5]}))})}
+  return pages}
+const MONTHS=MONL.join('|');
+function parseAgenda(pages){
+  const rows=[];pages.forEach((p,pi)=>p.items.forEach(it=>rows.push({pi,x:it.x,top:it.top,s:String(it.s).trim()})));
+  rows.sort((a,b)=>a.pi-b.pi||Math.round(a.top)-Math.round(b.top)||a.x-b.x);
+  const out=[],same=(a,b)=>a.pi===b.pi&&Math.abs(a.top-b.top)<5;let date='',city='',blk=null,mode='';
+  const finish=()=>{if(blk&&blk.name.length&&blk.date)out.push(blk);blk=null};
+  for(let i=0;i<rows.length;i++){const r=rows[i],s=r.s;let m;
+    if(!s||/^MDpanel|^https?:|^Page \d+ of \d+|^\d{1,2}\/\d{1,2}\/\d{2,4},/i.test(s))continue;
+    if(m=s.match(new RegExp('^('+MONTHS+')\\s+(\\d{1,2}),\\s*(\\d{4})$'))){finish();date=m[3]+'-'+pad(MONL.indexOf(m[1])+1)+'-'+pad(m[2]);continue}
+    if(/^Office\b/.test(s)){finish();const a=[s.replace(/^Office\s*/,''),...rows.filter(q=>q!==r&&same(q,r)&&q.x>r.x).map(q=>q.s)].join(' ');const parts=a.split(',').map(t=>t.trim()).filter(Boolean);city=parts.length>=3?parts[parts.length-2]:(parts[1]||parts[0]||'');continue}
+    if(s==='Examinee'){finish();const lab=t=>{const q=rows.find(q=>same(q,r)&&q.s===t);return q?q.x:null};
+      blk={date,city,cols:{ex:r.x,ty:lab('Type'),bp:lab('Body Parts'),int:lab('Interpreter')},name:[],type:[],interp:[],pages:'',unpaid:false,virtual:false};mode='main';continue}
+    if(!blk)continue;
+    if(s==='Assistant'){mode='after';const q=rows.find(q=>same(q,r)&&q.s==='# of Pages');blk.pgx=q?q.x:null;continue}
+    if(['Type','Body Parts','Interpreter','# of Pages','Documents'].includes(s))continue;
+    if(r.x<blk.cols.ex-4){if(/virtual/i.test(s))blk.virtual=true;continue}
+    if(mode==='main'){const c=blk.cols;
+      if(/^(Unpaid|Paid)$/i.test(s)){blk.unpaid=/^unpaid$/i.test(s);continue}
+      if(c.ty==null||r.x<c.ty-4)blk.name.push(s);else if(c.bp==null||r.x<c.bp-4)blk.type.push(s);else if(c.int!=null&&r.x>=c.int-4)blk.interp.push(s)}
+    else if(mode==='after'&&blk.pgx!=null&&Math.abs(r.x-blk.pgx)<60&&/^[\d,]+$/.test(s))blk.pages=+s.replace(/,/g,'')}
+  finish();return out}
+function agendaCase(b,co){const t=b.type.join(' '),code=/depo|testimon/i.test(t)?'ML204':/supp/i.test(t)?'ML203':/re-?eval|follow|re-?exam/i.test(t)?'ML202':/missed|fail|no.?show/i.test(t)?'ML200':'ML201';
+  const kind=/sibtf/i.test(t)?'SIBTF':/\bAME\b|agreed/i.test(t)?'AME':'QME',future=b.date>TODAY;
+  return {id:uid(),u:Date.now(),kind,spec:st.set.spec||'std',interp:/^yes/i.test(b.interp.join(' ')),date:b.date,ref:cleanRef(b.name.join(' ')),code,co,loc:b.virtual&&code==='ML204'?'Remote':b.city,pages:b.pages||'',hours:'',depo:'held',notice:'',amt:'',adj:'',
+    status:code==='ML204'?'billed':dayDiff(b.date,TODAY)<30?'report':'billed',notes:['From agenda',future?'scheduled, not yet seen':'',b.unpaid?'marked unpaid':''].filter(Boolean).join('; ')}}
+function openAgenda(name,blocks,isMdp){
+  const mdp=st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0];
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import agenda</h2><button class="btn sm" type="button" data-close>Close</button></div>
+  <p class="mute" style="margin:8px 0 0">${esc(name)} · ${blocks.length} appointment${blocks.length===1?'':'s'} found. Names are saved as initials only. Pages and testimony hours can be added afterward.</p>
+  <form id="agf" novalidate>
+    <div class="fl">Management company<div class="chips">${st.set.cos.map(o=>chip('aco',o.id,o.name,isMdp?o===mdp:o===st.set.cos[0])).join('')}</div></div>
+    <div id="agList"></div>
+  </form>
+  <div class="calc"><div class="big"><span id="agSum"></span></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="agGo">Import</button></div></div>`);
+  let rows=[];
+  const build=()=>{const co=($('#agf [name=aco]:checked')||{}).value;const prev=new Map(rows.map(r=>[r.key,r.on]));
+    rows=blocks.map((b,i)=>{const c=agendaCase(b,co),dup=st.cases.some(x=>x.date===c.date&&sameApp(x.ref,c.ref)),key=i;return {key,c,dup,on:prev.has(key)?prev.get(key):!dup}});
+    $('#agList').innerHTML=`<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Initials</th><th>Type</th><th>City</th><th class="n">Billed</th></tr></thead><tbody>${rows.map(r=>`<tr style="cursor:default"><td><input type="checkbox" data-k="${r.key}" ${r.on?'checked':''} aria-label="Import ${esc(r.c.ref)}" style="width:22px;min-height:22px"></td><td>${fdate(r.c.date)}</td><td><b>${esc(r.c.ref)}</b>${r.dup?' <span class="pill amb">already logged</span>':''}</td><td>${esc(kindTag(r.c))}${r.c.code}${r.c.interp?' -93':''}</td><td>${esc(r.c.loc)}</td><td class="n">${money(calc(r.c).fee,1)}</td></tr>`).join('')}</tbody></table></div>`;
+    sum()};
+  const sum=()=>{const n=rows.filter(r=>r.on).length,d=rows.filter(r=>r.dup).length;$('#agSum').textContent=`${n} to import`+(d?` · ${d} already logged`:'');$('#agGo').disabled=!n};
+  $('#agf').addEventListener('change',e=>{if(e.target.name==='aco')return build();const k=e.target.dataset.k;if(k!=null){rows[+k].on=e.target.checked;sum()}});
+  build();$$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
+  $('#agGo').onclick=()=>{const add=rows.filter(r=>r.on).map(r=>r.c);if(!add.length)return;if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
+    const ids=add.map(c=>c.id);st.cases.push(...add);save();closeSheet();route();toast(`Imported ${add.length} case${add.length===1?'':'s'}. Add pages to each when you have them.`,()=>{st.cases=st.cases.filter(c=>!ids.includes(c.id));ids.forEach(id=>tomb(id,'case'));save();route()})};
+}
+
+/* ---------- monthly payment statement PDF (e.g. MDpanel Monthly Physician Statement) ---------- */
+const num=v=>{v=String(v||'').replace(/[$,\s]/g,'');const neg=/^\(.*\)$/.test(v);v=parseFloat(v.replace(/[()]/g,''));return isNaN(v)?null:neg?-v:v};
+const sameApp=(a,b)=>{a=iniOf(a);b=iniOf(b);return !!a&&!!b&&a[0]===b[0]&&a.slice(-1)===b.slice(-1)};
+function parseStatement(pages){
+  const items=[];pages.forEach((p,pi)=>p.items.forEach(it=>items.push({pi,x:it.x,w:it.w||0,top:it.top,s:String(it.s).trim()})));
+  const txt=items.map(i=>i.s).join(' ');if(!/amount\s+payable|physician\s+statement|amount\s+collected/i.test(txt))return null;
+  const hdr=items.find(i=>/^applicant$/i.test(i.s));if(!hdr)return {rows:[]};
+  const same=(a,b)=>a.pi===b.pi&&Math.abs(a.top-b.top)<4;
+  const heads=items.filter(i=>same(i,hdr)).map(i=>({s:i.s,c:i.x+i.w/2}));
+  const C=[['name',/applicant/i],['dos',/date/i],['bill',/bill/i],['type',/^type/i],['coll',/collected|billed|charge/i],['pay',/payable|paid to/i]].map(([k,re])=>{const h=heads.find(h=>re.test(h.s));return h?{k,c:h.c}:null}).filter(Boolean);
+  const mm=txt.match(new RegExp('Month:?\\s*('+MONTHS+')\\s+(\\d{4})','i')),per=num((txt.match(/\$\s*([\d.]+)\s*\/\s*Bill/i)||[])[1]),perFrom=(txt.match(/on or after\s+(\d{1,2}\/\d{1,2}\/\d{4})/i)||[])[1];
+  const lines=[];items.filter(i=>i.s&&i.s!=='$'&&(i.pi>hdr.pi||(i.pi===hdr.pi&&i.top>hdr.top+3))).sort((a,b)=>a.pi-b.pi||a.top-b.top||a.x-b.x).forEach(i=>{const l=lines.find(l=>same(l[0],i));l?l.push(i):lines.push([i])});
+  const rows=[],deds=[];
+  lines.forEach(l=>{const o={};l.forEach(i=>{const ctr=i.x+i.w/2;let best=null,d=1e9;C.forEach(c=>{const dd=Math.abs(c.c-ctr);if(dd<d){d=dd;best=c.k}});o[best]=(o[best]?o[best]+' ':'')+i.s});
+    const line=l.map(i=>i.s).join(' ');
+    if(/^total\b/i.test((o.coll||'')+(o.type||''))||/\btotal\b/i.test(line)&&!o.name)return;
+    if(/\(\s*[\d,.]+\s*\)/.test(line)&&(/malpractice|insurance|deduct|fee|charge|advance|adjust/i.test(line)||!o.dos)){deds.push({label:line.replace(/\$?\s*\(\s*[\d,.]+\s*\)/g,'').replace(/\s+/g,' ').trim(),amount:Math.abs(num(line.match(/\(\s*[\d,.]+\s*\)/g).pop()))});return}
+    if(o.dos&&/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(o.dos)&&o.name&&(num(o.coll)!=null||num(o.pay)!=null)){rows.push({name:o.name||'',dos:toDate(o.dos.match(/\d{1,2}\/\d{1,2}\/\d{2,4}/)[0]),bill:(o.bill||'').trim(),type:(o.type||'').trim(),coll:num(o.coll),pay:num(o.pay)})}
+  });
+  const dedTotal=deds.reduce((a,d)=>a+d.amount,0);
+  return {month:mm?mm[1]+' '+mm[2]:'',per,perFrom:perFrom?toDate(perFrom):'',rows,deds,dedTotal,isMdp:/mdpanel/i.test(txt)}}
+function statementCode(t){return /depo|testimon/i.test(t)?'ML204':/supp/i.test(t)?'ML203':/re-?eval|follow|re-?exam/i.test(t)?'ML202':/missed|fail|no.?show|cancel/i.test(t)?'ML200':'ML201'}
+function openStatement(name,S){
+  const mdp=st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0];
+  const dedEach=S.rows.length?+(S.dedTotal/S.rows.length).toFixed(2):0;
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import payment statement</h2><button class="btn sm" type="button" data-close>Close</button></div>
+  <p class="mute" style="margin:8px 0 0">${esc(name)}${S.month?' · '+esc(S.month):''} · ${S.rows.length} bill${S.rows.length===1?'':'s'}${S.dedTotal?` · ${money(S.dedTotal,1)} taken off (${esc(S.deds.map(d=>d.label).join('; ').slice(0,90))})`:''}. Cases already in your ledger are marked paid with the actual amounts; others are added as paid. Names become initials.</p>
+  <form id="stf" novalidate><div class="fl">Management company<div class="chips">${st.set.cos.map(o=>chip('sco',o.id,o.name,S.isMdp?o===mdp:o===st.set.cos[0])).join('')}</div></div><div id="stList"></div></form>
+  <div class="calc"><div class="r"><span>Paid to you on this statement</span><span class="num" id="stPay"></span></div><div class="big"><span id="stSum"></span></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="stGo">Import</button></div></div>`);
+  let plan=[];
+  const build=()=>{const co=($('#stf [name=sco]:checked')||{}).value;
+    plan=S.rows.map(r=>{const ref=cleanRef(r.name+(r.bill?'':'')),match=st.cases.find(c=>c.date===r.dos&&sameApp(c.ref,ref)&&(!c.co||c.co===co))||st.cases.find(c=>c.date===r.dos&&sameApp(c.ref,ref));return {r,ref,match}});
+    $('#stList').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Initials</th><th>Type</th><th class="n">Collected</th><th class="n">To you</th><th>Action</th></tr></thead><tbody>${plan.map(p=>`<tr style="cursor:default"><td>${fdate(p.r.dos)}</td><td><b>${esc(p.ref)}</b></td><td>${esc(p.r.type)}</td><td class="n">${p.r.coll!=null?money(p.r.coll,1):''}</td><td class="n">${p.r.pay!=null?money(p.r.pay-dedEach,1):''}</td><td>${p.match?(p.match.status==='paid'?'<span class="pill">Already paid · update</span>':'<span class="pill grn">Mark paid</span>'):'<span class="pill amb">Add as paid</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    const tot=S.rows.reduce((a,r)=>a+(r.pay||0),0)-S.dedTotal;$('#stPay').textContent=money(tot,1);
+    const m=plan.filter(p=>p.match).length;$('#stSum').textContent=`${m} to mark paid · ${plan.length-m} to add`};
+  $('#stf').addEventListener('change',build);build();$$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
+  $('#stGo').onclick=()=>{const co=($('#stf [name=sco]:checked')||{}).value,now=Date.now(),before=JSON.stringify({cases:st.cases}),added=[];
+    if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
+    plan.forEach(p=>{const r=p.r,note=[S.isMdp?'MD Panel':'',r.bill?'bill #'+r.bill:'',S.month?'paid on '+S.month+' statement':'paid'].filter(Boolean).join(' ');
+      let c=p.match&&st.cases.find(x=>x.id===p.match.id);
+      if(!c){c={id:uid(),kind:/sibtf/i.test(r.type)?'SIBTF':/\bAME\b/.test(r.type)?'AME':'QME',spec:st.set.spec||'std',interp:false,date:r.dos,ref:p.ref,code:statementCode(r.type),co,loc:'',pages:'',hours:'',depo:'held',notice:'',amt:'',adj:'',status:'paid',notes:''};st.cases.push(c);added.push(c.id)}
+      if(r.coll!=null){const base=calc(Object.assign({},c,{adj:0,payable:'',ded:''})).fee,d=+(r.coll-base).toFixed(2);c.adj=Math.abs(d)<.01?'':d}
+      if(r.pay!=null)c.payable=r.pay;c.ded=dedEach;c.status='paid';c.co=c.co||co;c.notes=[c.notes&&!/paid on .* statement/.test(c.notes)?c.notes:'',note].filter(Boolean).join('; ');c.u=now});
+    save();closeSheet();route();
+    toast(`Statement imported: ${plan.filter(p=>p.match).length} marked paid, ${added.length} added.`,()=>{st.cases=JSON.parse(before).cases.map(c=>Object.assign(c,{u:Date.now()}));added.forEach(id=>tomb(id,'case'));save();route()})};
 }
 
 /* ---------- Google Sheet sync ---------- */
@@ -570,7 +683,7 @@ function sync(manual){
     st.cases=mergeRecs(j.cases||[],st.cases.filter(c=>!c.s),gone);st.supps=mergeRecs(j.supps||[],st.supps.filter(x=>!x.s),gone);
     st.cases.forEach(c=>migrate(c,1));st.supps.forEach(x=>migrateSupp(x,1));
     const ids={};st.deleted=dels.filter(d=>!ids[d.id]&&(ids[d.id]=1));
-    if(j.set&&(+j.set.u||0)>=(+st.set.u||0))st.set=Object.assign(DEF(),j.set);st.sample=false;
+    if(j.set&&(+j.set.u||0)>=(+st.set.u||0))st.set=migrateSet(Object.assign(DEF(),j.set));st.sample=false;
     try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
     SY.last=Date.now();SY.err='';saveSY();if($('#ov').hidden)render(curView());if(manual)toast('Synced with your Google Sheet.')})
   .catch(e=>{SY.err=e.message==='bad-code'?'Your Google Sheet did not accept that sync code. Check it and connect again.':"Couldn't reach your Google Sheet. Your changes are saved on this device and will sync next time.";saveSY();if(manual)toast(SY.err)})
@@ -591,7 +704,7 @@ const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):
 /* ---------- shared ---------- */
 let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const u=$('#toastUndo');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?7000:3500)}
 function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplementals();if(v==='overview')overview();if(v==='cases')cases();if(v==='setup')setup()}
-window.__mll={calc,st:()=>st,DEF,sched,migrate};
+window.__mll={calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
 if(SY.key)sync();

@@ -1,0 +1,17 @@
+[
+  {
+    "from": "2021-04-01",
+    "source": "8 CCR §9795, https://www.dir.ca.gov/t8/9795.html",
+    "fees": {
+      "ML200": { "fee": 503.75, "incl": 200 },
+      "ML201": { "fee": 2015, "incl": 200 },
+      "ML202": { "fee": 1316.25, "incl": 200 },
+      "ML203": { "fee": 650, "incl": 50 }
+    },
+    "perPage": 3,
+    "depoRate": 455,
+    "depoMin": 2,
+    "lateDays": 8,
+    "lateHrs": 1
+  }
+]

@@ -27,6 +27,7 @@ h2{font-size:20px;margin:0 0 12px;line-height:1.15}
 button,select,input,textarea{font:inherit;color:inherit}
 .btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
 .btn:hover{border-color:var(--brand)}.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
+.gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#747775;font-family:Roboto,Arial,sans-serif;font-weight:500}
 .btn.pri{background:var(--take);border-color:var(--take);color:#fff}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
@@ -67,6 +68,7 @@ button,select,input,textarea{font:inherit;color:inherit}
   </div>
 </header>
 
+<div id="gBanner" hidden style="background:var(--panel);border-bottom:1px solid var(--line)"><div class="wrap" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:10px"><p style="margin:0;font-size:15px;flex:1 1 280px">Your cases are saved only in this browser. Sign in with Google to keep them safe in your own Google Drive and see them on your phone too.</p><button class="btn gbtn" data-gsign><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button></div></div>
 <div id="sampleNote" hidden style="background:var(--panel);border-bottom:1px solid var(--line)"><p class="wrap mute" style="font-size:14px;margin:0 auto;padding-block:8px">These are sample cases so you can see how it works. Clear them under Settings when you're ready to enter your own.</p></div>
 
 <style>
@@ -207,10 +209,10 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
       <ul class="list" id="feeRules" style="margin-top:10px;font-size:15px"></ul>
     </div>
     <div class="panel" style="grid-column:1/-1">
-      <h2>Sync with your Google Sheet</h2>
+      <h2>Sync with Google</h2>
       <p id="syncState" style="margin:0 0 14px;font-size:15px"></p>
-      <div class="two" style="margin-bottom:12px"><label class="fl">Sync address<input id="y-api" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false"></label><label class="fl">Sync code<input id="y-key" type="password" autocomplete="off" spellcheck="false"></label></div>
-      <div class="stack2"><button class="btn pri" id="y-go">Connect and sync</button><button class="btn" id="y-off">Stop syncing on this device</button></div>
+      <div class="stack2"><button class="btn gbtn" data-gsign id="g-in"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button><a class="btn" id="g-open" target="_blank" rel="noopener" hidden style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">Open my Google Sheet</a><button class="btn" id="g-now" hidden>Sync now</button><button class="btn" id="g-out" hidden>Sign out on this device</button></div>
+      <p class="mute" style="margin:12px 0 0;font-size:14px">Your cases go to a sheet called "MedLegal Tracker" in your own Google Drive. Only you can see it. MedLegal Tracker can open only the sheet it made, not the rest of your Drive. <a href="privacy.html">Privacy</a></p>
       <h2 style="margin-top:28px">Your data</h2>
       <p class="mute" style="margin:0 0 14px;font-size:15px">Use initials and case numbers rather than full applicant names. A backup file is a good idea before big changes.</p>
       <div class="stack2">
@@ -253,7 +255,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
 <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{})}catch(e){}</script>
-<script>window.MLL_CONFIG={api:'https://script.google.com/macros/s/AKfycbwKmymkYBdNs6hSGI-EUuzZ6j9gLKNSeGDoznLUcjzfLUl4FOrmlezbDnE7sXCCPAnH5Q/exec'};</script>
+<script>window.MLL_CONFIG={gid:'303686051580-r0bqt3eho1739biiu8tsmpicobvjn6pu.apps.googleusercontent.com',api:'https://script.google.com/macros/s/AKfycbwKmymkYBdNs6hSGI-EUuzZ6j9gLKNSeGDoznLUcjzfLUl4FOrmlezbDnE7sXCCPAnH5Q/exec'};</script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -498,7 +500,7 @@ function setup(){
   const M=Object.assign({},MODS,F.mods||{});
   $('#feeRules').innerHTML=[`Each page over the included amount: ${money(F.perPage,1)}`,`ML204 testimony or deposition: ${money(F.depoRate)} an hour by the quarter hour, ${F.depoMin} hour minimum; cancelled with under ${F.lateDays} days' notice: ${F.lateHrs} hour`,`ML205 sub rosa review: ${money(F.subRosaRate||325)} an hour`,`-93 interpreter (ML201, ML202): adds ${Math.round(M.interp*100)}%`,`-94 AME (ML201 to ML203): adds ${Math.round(M.ame*100)}%`,`-96 psychiatry or psychology: × ${M.psych}; -97 toxicology and -98 oncology: × ${M.tox}`,`SIBTF evaluations use these same codes and rates`].map(t=>`<li>${t}</li>`).join('');
   $('#s-spec-def').innerHTML=Object.entries(SPECS).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');$('#s-spec-def').value=S.spec||'std';
-  syncUI();
+  gUI();
 }
 $('#v-setup').addEventListener('input',e=>{const t=e.target,S=st.set;
   if(t.dataset.co){const c=S.cos[+t.dataset.co];c[t.dataset.k]=t.dataset.k==='pct'?Math.min(100,Math.max(0,+t.value||0)):t.dataset.k==='perBill'?Math.max(0,+t.value||0):t.value}
@@ -547,6 +549,7 @@ function prepFile(f){
   toast(`${f.name} isn't a PDF, Excel or CSV file.`);return Promise.resolve(null)}
 function handleFiles(list){const files=[...list];if(!files.length)return;if(files.length>1)toast(`Reading ${files.length} files…`);
   Promise.all(files.map(prepFile)).then(r=>{impQ=r.filter(Boolean).sort((a,b)=>a.rank-b.rank);runImp()})}
+function skipImp(msg){toast(msg);if(impQ.length)setTimeout(runImp,2600)}
 function runImp(){const n=impQ.shift();if(n){if(location.hash!=='#cases')location.hash='cases';n.open()}}
 $('#imp').onchange=e=>{const fs=[...e.target.files];e.target.value='';handleFiles(fs)};
 function openImport(name,head,rows){
@@ -610,6 +613,8 @@ function agendaCase(b,co){const t=b.type.join(' '),code=/depo|testimon/i.test(t)
   return {id:uid(),u:Date.now(),kind,spec:st.set.spec||'std',interp:/^yes/i.test(b.interp.join(' ')),date:b.date,ref:cleanRef(b.name.join(' ')),code,co,loc:b.virtual&&code==='ML204'?'Remote':b.city,pages:b.pages||'',hours:'',depo:'held',notice:'',amt:'',adj:'',
     status:code==='ML204'?'billed':dayDiff(b.date,TODAY)<30?'report':'billed',notes:['From agenda',future?'scheduled, not yet seen':'',b.unpaid?'marked unpaid':''].filter(Boolean).join('; ')}}
 function openAgenda(name,blocks,isMdp){
+  {const fresh=blocks.filter(b=>{const c=agendaCase(b,st.set.cos[0].id),ex=st.cases.find(x=>x.date===c.date&&sameApp(x.ref,c.ref));return !ex||(c.interp&&!ex.interp&&['ML201','ML202'].includes(ex.code))||(c.loc&&!ex.loc)||(c.pages&&!(+ex.pages)&&!['ML204','ML205'].includes(ex.code))});
+   if(!fresh.length)return skipImp(`Already imported: every appointment in ${name} is already in your tracker. Nothing was added.`)}
   const mdp=st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0];
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import agenda</h2><button class="btn sm" type="button" data-close>Close</button></div>
   <p class="mute" style="margin:8px 0 0">${esc(name)} · ${blocks.length} appointment${blocks.length===1?'':'s'} found. Names are saved as initials only. Pages and testimony hours can be added afterward.</p>
@@ -653,7 +658,16 @@ function parseStatement(pages){
   const dedTotal=deds.reduce((a,d)=>a+d.amount,0);
   return {month:mm?mm[1]+' '+mm[2]:'',per,perFrom:perFrom?toDate(perFrom):'',rows,deds,dedTotal,isMdp:/mdpanel/i.test(txt)}}
 function statementCode(t){return /depo|testimon/i.test(t)?'ML204':/supp/i.test(t)?'ML203':/re-?eval|follow|re-?exam/i.test(t)?'ML202':/missed|fail|no.?show|cancel/i.test(t)?'ML200':'ML201'}
+const billOf=c=>c.bill||((/bill #(\S+)/.exec(c.notes||'')||[])[1]||'').replace(/[;,.]$/,'');
+function stPlan(S,co){const used=new Set();
+  return S.rows.map(r=>{const ref=cleanRef(r.name),free=c=>!used.has(c.id),same=c=>c.date===r.dos&&sameApp(c.ref,ref);
+    const match=(r.bill&&st.cases.find(c=>free(c)&&billOf(c)===String(r.bill)))||st.cases.find(c=>free(c)&&same(c)&&(!c.co||c.co===co)&&!(r.bill&&billOf(c)&&billOf(c)!==String(r.bill)))||st.cases.find(c=>free(c)&&same(c)&&!(r.bill&&billOf(c)&&billOf(c)!==String(r.bill)));
+    if(match)used.add(match.id);
+    const dup=!!match&&match.status==='paid'&&(r.bill?billOf(match)===String(r.bill):/paid on .*statement/.test(match.notes||''))&&(r.pay==null||Math.abs((+match.payable||0)-r.pay)<.01);
+    return {r,ref,match,dup}})}
 function openStatement(name,S){
+  {const co=(st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0]).id,pl=stPlan(S,co);
+   if(pl.length&&pl.every(p=>p.dup))return skipImp(`Already imported: all ${pl.length} bill${pl.length===1?'':'s'} in ${name} are already marked paid. Nothing was changed.`)}
   const mdp=st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0];
   const dedEach=S.rows.length?+(S.dedTotal/S.rows.length).toFixed(2):0;
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import payment statement</h2><button class="btn sm" type="button" data-close>Close</button></div>
@@ -662,20 +676,20 @@ function openStatement(name,S){
   <div class="calc"><div class="r"><span>Paid to you on this statement</span><span class="num" id="stPay"></span></div><div class="big"><span id="stSum"></span></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="stGo">Import</button></div></div>`);
   let plan=[];
   const build=()=>{const co=($('#stf [name=sco]:checked')||{}).value;
-    plan=S.rows.map(r=>{const ref=cleanRef(r.name+(r.bill?'':'')),match=st.cases.find(c=>c.date===r.dos&&sameApp(c.ref,ref)&&(!c.co||c.co===co))||st.cases.find(c=>c.date===r.dos&&sameApp(c.ref,ref));return {r,ref,match}});
-    $('#stList').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Initials</th><th>Type</th><th class="n">Collected</th><th class="n">To you</th><th>Action</th></tr></thead><tbody>${plan.map(p=>`<tr style="cursor:default"><td>${fdate(p.r.dos)}</td><td><b>${esc(p.ref)}</b></td><td>${esc(p.r.type)}</td><td class="n">${p.r.coll!=null?money(p.r.coll,1):''}</td><td class="n">${p.r.pay!=null?money(p.r.pay-dedEach,1):''}</td><td>${p.match?(p.match.status==='paid'?'<span class="pill">Already paid · update</span>':'<span class="pill grn">Mark paid</span>'):'<span class="pill amb">Add as paid</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    plan=stPlan(S,co);
+    $('#stList').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Initials</th><th>Type</th><th class="n">Collected</th><th class="n">To you</th><th>Action</th></tr></thead><tbody>${plan.map(p=>`<tr style="cursor:default"><td>${fdate(p.r.dos)}</td><td><b>${esc(p.ref)}</b></td><td>${esc(p.r.type)}</td><td class="n">${p.r.coll!=null?money(p.r.coll,1):''}</td><td class="n">${p.r.pay!=null?money(p.r.pay-dedEach,1):''}</td><td>${p.dup?'<span class="pill">Already imported · skipped</span>':p.match?(p.match.status==='paid'?'<span class="pill">Already paid · update</span>':'<span class="pill grn">Mark paid</span>'):'<span class="pill amb">Add as paid</span>'}</td></tr>`).join('')}</tbody></table></div>`;
     const tot=S.rows.reduce((a,r)=>a+(r.pay||0),0)-S.dedTotal;$('#stPay').textContent=money(tot,1);
-    const m=plan.filter(p=>p.match).length;$('#stSum').textContent=`${m} to mark paid · ${plan.length-m} to add`};
+    const d=plan.filter(p=>p.dup).length,m=plan.filter(p=>p.match&&!p.dup).length,a=plan.filter(p=>!p.match).length;$('#stSum').textContent=[m?`${m} to mark paid`:'',a?`${a} to add`:'',d?`${d} already imported`:''].filter(Boolean).join(' · ')};
   $('#stf').addEventListener('change',build);build();$$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
   $('#stGo').onclick=()=>{const co=($('#stf [name=sco]:checked')||{}).value,now=Date.now(),before=JSON.stringify({cases:st.cases}),added=[];
     if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
-    plan.forEach(p=>{const r=p.r,note=[S.isMdp?'MD Panel':'',r.bill?'bill #'+r.bill:'',S.month?'paid on '+S.month+' statement':'paid'].filter(Boolean).join(' ');
+    plan.filter(p=>!p.dup).forEach(p=>{const r=p.r,note=[S.isMdp?'MD Panel':'',r.bill?'bill #'+r.bill:'',S.month?'paid on '+S.month+' statement':'paid'].filter(Boolean).join(' ');
       let c=p.match&&st.cases.find(x=>x.id===p.match.id);
       if(!c){c={id:uid(),kind:/sibtf/i.test(r.type)?'SIBTF':/\bAME\b/.test(r.type)?'AME':'QME',spec:st.set.spec||'std',interp:false,date:r.dos,ref:p.ref,code:statementCode(r.type),co,loc:'',pages:'',hours:'',depo:'held',notice:'',amt:'',adj:'',status:'paid',notes:''};st.cases.push(c);added.push(c.id)}
       if(r.coll!=null){const base=calc(Object.assign({},c,{adj:0,payable:'',ded:''})).fee,d=+(r.coll-base).toFixed(2);c.adj=Math.abs(d)<.01?'':d}
-      if(r.pay!=null)c.payable=r.pay;c.ded=dedEach;c.status='paid';c.co=c.co||co;c.notes=[c.notes&&!/paid on .* statement/.test(c.notes)?c.notes:'',note].filter(Boolean).join('; ');c.u=now});
+      if(r.pay!=null)c.payable=r.pay;c.ded=dedEach;c.status='paid';if(r.bill)c.bill=String(r.bill);c.co=c.co||co;c.notes=[c.notes&&!/paid on .* statement/.test(c.notes)?c.notes:'',note].filter(Boolean).join('; ');c.u=now});
     save();closeSheet();route();
-    toast(`Statement imported: ${plan.filter(p=>p.match).length} marked paid, ${added.length} added.`,()=>{st.cases=JSON.parse(before).cases.map(c=>Object.assign(c,{u:Date.now()}));added.forEach(id=>tomb(id,'case'));save();route()})};
+    toast(`Statement imported: ${plan.filter(p=>p.match&&!p.dup).length} marked paid, ${added.length} added`+(plan.some(p=>p.dup)?`, ${plan.filter(p=>p.dup).length} already imported.`:'.'),()=>{st.cases=JSON.parse(before).cases.map(c=>Object.assign(c,{u:Date.now()}));added.forEach(id=>tomb(id,'case'));save();route()})};
 }
 
 {let dc=0;const hasFiles=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files');
@@ -684,40 +698,118 @@ addEventListener('dragover',e=>{if(hasFiles(e))e.preventDefault()});
 addEventListener('dragleave',e=>{if(!hasFiles(e))return;dc=Math.max(0,dc-1);if(!dc)$('#drop').hidden=true});
 addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dc=0;$('#drop').hidden=true;handleFiles(e.dataTransfer.files)});}
 
-/* ---------- Google Sheet sync ---------- */
+/* ---------- Sync with Google ---------- */
+const mergeRecs=(a,b,gone)=>{const o={};a.concat(b).forEach(r=>{if(r&&r.id&&!gone[r.id]&&(!o[r.id]||(+r.u||0)>(+o[r.id].u||0)))o[r.id]=r});return Object.values(o)};
+function prepOut(){st.cases.forEach(c=>{const k=calc(c);c._fee=+k.fee.toFixed(2);c._take=+k.take.toFixed(2);c._co=coOf(c.co).name});st.supps.forEach(x=>x._co=coOf(x.co).name)}
+function absorb(j){
+  const dels=(j.deleted||[]).concat(st.deleted||[]),gone={};dels.forEach(d=>gone[d.id]=1);
+  st.cases=mergeRecs(j.cases||[],st.cases.filter(c=>!c.s),gone);st.supps=mergeRecs(j.supps||[],st.supps.filter(x=>!x.s),gone);
+  st.cases.forEach(c=>migrate(c,1));st.supps.forEach(x=>migrateSupp(x,1));
+  const ids={};st.deleted=dels.filter(d=>d&&d.id&&!ids[d.id]&&(ids[d.id]=1));
+  if(j.set&&(+j.set.u||0)>=(+st.set.u||0))st.set=migrateSet(Object.assign(DEF(),j.set));st.sample=false;
+  try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
+  if($('#ov').hidden)render(curView())}
+
+/* Older sync (Apps Script + sync code). Kept only so devices set up that way hand their cases over to Google sign-in. */
 const SYK='mll-sync';let SY={api:(window.MLL_CONFIG&&window.MLL_CONFIG.api)||'',key:'',last:0,err:''};
 try{Object.assign(SY,JSON.parse(localStorage.getItem(SYK)||'{}'))}catch(e){}
 const saveSY=()=>{try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}};
-let syT=null,syBusy=false,syAgain=false;
-function queueSync(){if(!SY.api||!SY.key)return;clearTimeout(syT);syT=setTimeout(()=>sync(),1200)}
-const mergeRecs=(a,b,gone)=>{const o={};a.concat(b).forEach(r=>{if(r&&r.id&&!gone[r.id]&&(!o[r.id]||(+r.u||0)>(+o[r.id].u||0)))o[r.id]=r});return Object.values(o)};
-function sync(manual){
-  if(!SY.api||!SY.key)return;
-  if(syBusy){syAgain=true;return}
-  syBusy=true;
-  st.cases.forEach(c=>{const k=calc(c);c._fee=+k.fee.toFixed(2);c._take=+k.take.toFixed(2);c._co=coOf(c.co).name});st.supps.forEach(x=>x._co=coOf(x.co).name);
-  fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:SY.key,cases:st.cases.filter(c=>!c.s),supps:st.supps.filter(x=>!x.s),deleted:st.deleted||[],set:st.set})})
-  .then(r=>r.json()).then(j=>{if(!j||!j.ok)throw new Error(j&&j.error||'sync');
-    const dels=(j.deleted||[]).concat(st.deleted||[]),gone={};dels.forEach(d=>gone[d.id]=1);
-    st.cases=mergeRecs(j.cases||[],st.cases.filter(c=>!c.s),gone);st.supps=mergeRecs(j.supps||[],st.supps.filter(x=>!x.s),gone);
-    st.cases.forEach(c=>migrate(c,1));st.supps.forEach(x=>migrateSupp(x,1));
-    const ids={};st.deleted=dels.filter(d=>!ids[d.id]&&(ids[d.id]=1));
-    if(j.set&&(+j.set.u||0)>=(+st.set.u||0))st.set=migrateSet(Object.assign(DEF(),j.set));st.sample=false;
-    try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
-    SY.last=Date.now();SY.err='';saveSY();if($('#ov').hidden)render(curView());if(manual)toast('Synced with your Google Sheet.')})
-  .catch(e=>{SY.err=e.message==='bad-code'?'Your Google Sheet did not accept that sync code. Check it and connect again.':"Couldn't reach your Google Sheet. Your changes are saved on this device and will sync next time.";saveSY();if(manual)toast(SY.err)})
-  .finally(()=>{syBusy=false;syncUI();if(syAgain){syAgain=false;queueSync()}})}
-function syncUI(){const el=$('#syncState');if(!el)return;if(document.activeElement!==$('#y-api'))$('#y-api').value=SY.api;if(document.activeElement!==$('#y-key'))$('#y-key').value=SY.key;
-  const on=SY.api&&SY.key;el.style.color=SY.err?'var(--flag)':'';
-  el.textContent=!on?'Not connected. Cases are saved in this browser only.':SY.err?SY.err:SY.last?'Connected. Last synced '+new Date(SY.last).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'Connected. Syncing now.';
-  $('#y-off').hidden=!on}
-$('#y-go').onclick=()=>{const api=$('#y-api').value.trim(),key=$('#y-key').value.trim();
-  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api)){toast('Paste the sync address that ends in /exec.');return}
-  if(!key){toast('Add your sync code.');return}
-  st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false;
-  SY.api=api;SY.key=key;SY.err='';SY.last=0;saveSY();syncUI();sync(true)};
-$('#y-off').onclick=()=>{SY.key='';SY.last=0;SY.err='';saveSY();syncUI();toast('This device stopped syncing. Your Google Sheet is unchanged.')};
-addEventListener('focus',()=>{if(SY.key&&Date.now()-SY.last>30000)sync()});
+let syBusy=false;
+function legacySync(){
+  if(!SY.api||!SY.key||syBusy)return Promise.resolve();
+  syBusy=true;prepOut();
+  return fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:SY.key,cases:st.cases.filter(c=>!c.s),supps:st.supps.filter(x=>!x.s),deleted:st.deleted||[],set:st.set})})
+  .then(r=>r.json()).then(j=>{if(!j||!j.ok)throw new Error(j&&j.error||'sync');absorb(j);SY.last=Date.now();SY.err='';saveSY()})
+  .catch(()=>{}).finally(()=>{syBusy=false})}
+
+const GK='mll-google',CID=(window.MLL_CONFIG&&window.MLL_CONFIG.gid)||'',SCOPE='https://www.googleapis.com/auth/drive.file';
+let G={on:false,email:'',sheet:'',tok:'',exp:0,last:0,err:'',need:false,dirty:0};
+try{Object.assign(G,JSON.parse(localStorage.getItem(GK)||'{}'))}catch(e){}
+const saveG=()=>{try{localStorage.setItem(GK,JSON.stringify(G))}catch(e){}};
+const tokOK=()=>G.tok&&Date.now()<G.exp;
+let gisP=null,tc=null,tokWait=[],gBusy=false,gAgain=false,gT=null;
+function loadGis(){return gisP||(gisP=new Promise((ok,no)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=ok;s.onerror=()=>{gisP=null;no(new Error('net'))};document.head.appendChild(s)}))}
+function tokenClient(){if(tc)return tc;
+  const done=(err,r)=>{const w=tokWait;tokWait=[];w.forEach(f=>err?f.no(new Error(err)):f.ok(r))};
+  tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
+    callback:r=>{if(r.error)return done(r.error);if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))return done('scope');G.tok=r.access_token;G.exp=Date.now()+((+r.expires_in||3600)-120)*1000;G.need=false;saveG();done(null,r)},
+    error_callback:e=>done(e&&e.type||'popup')});return tc}
+function getToken(prompt){return new Promise((ok,no)=>{tokWait.push({ok,no});tokenClient().requestAccessToken({prompt,login_hint:G.email||undefined})})}
+async function gapi(url,opt={}){
+  const r=await fetch(url,Object.assign({},opt,{headers:{Authorization:'Bearer '+G.tok,'Content-Type':'application/json'}}));
+  if(r.status===401){G.exp=0;G.need=true;saveG();throw new Error('auth')}
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}const e=new Error(m||'http '+r.status);e.status=r.status;throw e}
+  return r.status===204?null:r.json()}
+const SH='https://sheets.googleapis.com/v4/spreadsheets',DR='https://www.googleapis.com/drive/v3/files';
+const TABS={Cases:['id','date','applicant / case','type','company','city','pages','billed','company share','take-home','status','notes','updated','data'],Supplementals:['id','requested','applicant / case','company','pages','status','notes','updated','data'],Deleted:['id','kind','deleted at'],Settings:['key','value']};
+async function findSheet(){
+  if(G.sheet){try{const f=await gapi(DR+'/'+G.sheet+'?fields=id,trashed');if(f&&!f.trashed)return G.sheet}catch(e){if(e.message==='auth')throw e}}
+  const q=encodeURIComponent("appProperties has { key='mll' and value='1' } and trashed=false");
+  const l=await gapi(DR+'?q='+q+'&orderBy=createdTime&fields=files(id)&spaces=drive');
+  if(l.files&&l.files.length){G.sheet=l.files[0].id;saveG();return G.sheet}
+  const names=Object.keys(TABS);
+  const ss=await gapi(SH,{method:'POST',body:JSON.stringify({properties:{title:'MedLegal Tracker'},sheets:names.map((t,i)=>({properties:{sheetId:i+1,title:t,index:i,gridProperties:{frozenRowCount:1}}}))})});
+  const id=ss.spreadsheetId;
+  await gapi(DR+'/'+id,{method:'PATCH',body:JSON.stringify({appProperties:{mll:'1'},description:'Saved by MedLegal Tracker (medlegalledger.com). Edit cases in the tracker, not here.'})});
+  await gapi(SH+'/'+id+'/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:names.map(t=>({range:t+'!A1',values:[TABS[t]]}))})});
+  await gapi(SH+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:names.map((t,i)=>({repeatCell:{range:{sheetId:i+1,startRowIndex:0,endRowIndex:1},cell:{userEnteredFormat:{textFormat:{bold:true}}},fields:'userEnteredFormat.textFormat.bold'}}))})});
+  G.sheet=id;saveG();return id}
+async function gRead(id){
+  const rg=['Cases!A2:N','Supplementals!A2:I','Deleted!A2:C','Settings!A2:B'];
+  const r=await gapi(SH+'/'+id+'/values:batchGet?'+rg.map(x=>'ranges='+encodeURIComponent(x)).join('&')+'&valueRenderOption=UNFORMATTED_VALUE');
+  const v=i=>(r.valueRanges&&r.valueRanges[i]&&r.valueRanges[i].values)||[];
+  const js=(rows,col)=>rows.map(x=>{try{const o=JSON.parse(x[col]);return o&&o.id?o:null}catch(e){return null}}).filter(Boolean);
+  let set=null;v(3).forEach(x=>{if(x[0]==='settings')try{set=JSON.parse(x[1])}catch(e){}});
+  return {cases:js(v(0),13),supps:js(v(1),8),deleted:v(2).filter(x=>x[0]).map(x=>({id:String(x[0]),kind:x[1]||'',at:x[2]||''})),set}}
+async function gWrite(id){
+  const when=u=>u?new Date(+u).toLocaleString('en-US'):'';
+  const cs=st.cases.filter(c=>!c.s).slice().sort((x,y)=>x.date<y.date?1:-1),ss=st.supps.filter(x=>!x.s).slice().sort((x,y)=>x.req<y.req?1:-1);
+  const rows={
+    Cases:cs.map(c=>{const t=c.kind==='OTHER'?'Other':((c.kind&&c.kind!=='QME'?c.kind+' ':'')+c.code+(c.spec&&c.spec!=='std'?' '+c.spec:'')+(c.interp?' -93':''));
+      return [c.id,c.date,c.ref,t,c._co||c.co,c.loc||'',+c.pages||0,+c._fee||0,+((+c._fee||0)-(+c._take||0)).toFixed(2),+c._take||0,c.status,c.notes||'',when(c.u),JSON.stringify(c)]}),
+    Supplementals:ss.map(x=>[x.id,x.req||'',x.ref||'',x._co||x.co||'',+x.pages||0,x.status||'',x.notes||'',when(x.u),JSON.stringify(x)]),
+    Deleted:(st.deleted||[]).map(d=>[d.id,d.kind||'',d.at||'']),
+    Settings:[['settings',JSON.stringify(st.set)]]};
+  await gapi(SH+'/'+id+'/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:Object.keys(rows).filter(t=>rows[t].length).map(t=>({range:t+'!A2',values:rows[t]}))})});
+  await gapi(SH+'/'+id+'/values:batchClear',{method:'POST',body:JSON.stringify({ranges:Object.keys(rows).map(t=>t+'!A'+(rows[t].length+2)+':Z')})})}
+function queueSync(){G.dirty=(G.dirty||0)+1;saveG();if(G.on){clearTimeout(gT);gT=setTimeout(()=>gSync(),1500)}else if(SY.key){clearTimeout(gT);gT=setTimeout(()=>legacySync(),1500)}}
+async function gSync(manual){
+  if(!G.on)return;
+  if(gBusy){gAgain=true;return}
+  if(!tokOK()){G.need=true;saveG();gUI();if(!manual)return;try{await loadGis();await getToken('')}catch(e){gUI();return}}
+  gBusy=true;gUI();const d0=G.dirty||0;
+  try{
+    if(SY.key)await legacySync();
+    const id=await findSheet();absorb(await gRead(id));prepOut();await gWrite(id);
+    if(SY.key){SY.key='';saveSY()}
+    G.last=Date.now();G.err='';if((G.dirty||0)===d0)G.dirty=0;saveG();if(manual)toast('Synced with your Google Sheet.')
+  }catch(e){if(e.message!=='auth')G.err="Couldn't reach Google just now. Your changes are saved on this device and will sync next time.";saveG();if(manual)toast(G.err||'Google asked you to sign in again. Click Sync now.')}
+  finally{gBusy=false;gUI();if(gAgain){gAgain=false;gSync()}}}
+async function gSignIn(){
+  if(!CID){toast('Google sign-in is being set up. Check back soon.');return}
+  try{await loadGis();await getToken(G.email?'':'select_account')}catch(e){if(!/popup_closed|access_denied/.test(e.message))toast(e.message==='scope'?'Please tick the box that lets MedLegal Tracker save to your Google Drive, then try again.':"Couldn't open Google sign-in. If your browser blocked a pop-up, allow it for this site and try again.");return}
+  try{const a=await gapi('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');const em=a.user.emailAddress;if(em!==G.email){G.sheet=''}G.email=em}catch(e){}
+  if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
+  G.on=true;G.err='';saveG();await gSync(true)}
+async function gSignOut(){
+  if(G.dirty&&tokOK())await gSync(true);
+  if(G.dirty){toast("Some changes haven't reached your Google Sheet yet. Click Sync now first, then sign out.");return}
+  try{if(window.google&&G.tok)google.accounts.oauth2.revoke(G.tok,()=>{})}catch(e){}
+  G={on:false,email:'',sheet:'',tok:'',exp:0,last:0,err:'',need:false,dirty:0};saveG();
+  st={set:DEF(),cases:[],supps:[],deleted:[],sample:false};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
+  render(curView());gUI();toast('Signed out. Your cases are safe in your Google Sheet and were removed from this browser.')}
+function gUI(){
+  const ban=$('#gBanner');if(ban){ban.hidden=!CID||(G.on&&!G.need);const p=ban.querySelector('p'),b=ban.querySelector('button');
+    if(G.on&&G.need){p.textContent='Google needs you to confirm it’s you before your cases can sync. Your changes are safe on this device until then.';b.lastChild.textContent='Continue with Google'}
+    else{p.textContent='Your cases are saved only in this browser. Sign in with Google to keep them safe in your own Google Drive and see them on your phone too.';b.lastChild.textContent='Sign in with Google'}}
+  const el=$('#syncState');if(!el)return;el.style.color=G.err?'var(--flag)':'';
+  el.textContent=!CID?'Google sign-in is being set up. Cases are saved in this browser for now.':!G.on?'Not signed in. Cases are saved in this browser only.':gBusy?'Signed in as '+G.email+'. Syncing now…':G.need?'Signed in as '+G.email+'. Click Sync now to confirm it’s you and catch up.':G.err?G.err:'Signed in as '+G.email+'. '+(G.last?'Last synced '+new Date(G.last).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'');
+  $('#g-in').hidden=G.on;$('#g-out').hidden=$('#g-now').hidden=!G.on;const o=$('#g-open');o.hidden=!(G.on&&G.sheet);if(G.sheet)o.href='https://docs.google.com/spreadsheets/d/'+G.sheet+'/edit'}
+document.addEventListener('click',e=>{if(e.target.closest('[data-gsign]')){e.preventDefault();G.on&&G.need?gSync(true):gSignIn()}});
+$('#g-now').onclick=()=>gSync(true);$('#g-out').onclick=()=>gSignOut();
+/* When Google's hour-long pass runs out, the next tap on the page quietly renews it. */
+document.addEventListener('pointerdown',e=>{if(G.on&&!tokOK()&&!gBusy&&tc&&!e.target.closest('[data-gsign],#g-now,#g-out'))getToken('').then(()=>gSync()).catch(()=>gUI())},true);
+addEventListener('focus',()=>{if(G.on&&tokOK()&&Date.now()-G.last>30000)gSync();else if(!G.on&&SY.key&&Date.now()-SY.last>30000)legacySync()});
 const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
 
 /* ---------- shared ---------- */
@@ -726,7 +818,8 @@ function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplem
 window.__mll={calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
-if(SY.key)sync();
+gUI();if(CID)loadGis().then(()=>{tokenClient()}).catch(()=>{});
+if(G.on){if(tokOK())gSync();else{G.need=true;gUI()}}else if(SY.key)legacySync();
 }
 </script>
 </body>

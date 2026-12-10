@@ -126,6 +126,11 @@ svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke
       <div class="panel"><h2>Supplementals waiting</h2><ul class="list" id="waiting"></ul></div>
       <div class="panel"><h2>By company</h2><div class="rows" id="bycos"></div></div>
     </div>
+    <div class="panel" style="margin-top:20px">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2 id="exTitle">Other fees and charges</h2><button class="btn" id="exAdd">+ Add a charge</button></div>
+      <p class="mute" style="margin:0 0 12px;font-size:15px">Costs that aren't tied to one case, like the DWC reappointment fee, board renewals or courses. Charges taken off an MD Panel statement are added for you.</p>
+      <ul class="list" id="exList"></ul>
+    </div>
   </div>
 </section>
 
@@ -256,6 +261,11 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
 <script>try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{})}catch(e){}</script>
+<script>/* Google sends people back here with their pass in the address; read it, then tidy the address. */
+(function(){var h=location.hash;if(!/access_token=|error=/.test(h))return;var q=new URLSearchParams(h.slice(1)),sv={};try{sv=JSON.parse(sessionStorage.getItem('mll-oauth')||'{}')}catch(e){}
+sessionStorage.removeItem('mll-oauth');history.replaceState(null,'',location.pathname+location.search+(sv.h||''));if(!sv.s||q.get('state')!==sv.s)return;
+if(q.get('error')){window.__oauth={err:q.get('error'),silent:!!sv.silent};return}
+window.__oauth={tok:q.get('access_token'),exp:+q.get('expires_in')||3600,scope:q.get('scope')||'',silent:!!sv.silent}})();</script>
 <script>window.MLL_CONFIG={gid:'303686051580-r0bqt3eho1739biiu8tsmpicobvjn6pu.apps.googleusercontent.com',api:'https://script.google.com/macros/s/AKfycbwKmymkYBdNs6hSGI-EUuzZ6j9gLKNSeGDoznLUcjzfLUl4FOrmlezbDnE7sXCCPAnH5Q/exec'};</script>
 <script>
 {
@@ -305,9 +315,9 @@ let st;
 
 function sample(){
   const mk=(ago,code,co,pages,status,ref,loc)=>({id:uid(),kind:'QME',spec:'std',interp:false,date:addDays(TODAY,-ago),code,co,ref,loc,pages,hours:'',depo:'held',notice:'',amt:'',adj:'',status,notes:'Sample case',s:1});
-  return {set:DEF(),cases:[mk(5,'ML201','mdp',340,'report','A.B. (sample) ADJ12345678','Fresno'),mk(40,'ML202','scs',150,'billed','C.D. (sample) ADJ87654321','Sacramento')],supps:[],deleted:[],sample:true};
+  return {set:DEF(),cases:[mk(5,'ML201','mdp',340,'report','A.B. (sample) ADJ12345678','Fresno'),mk(40,'ML202','scs',150,'billed','C.D. (sample) ADJ87654321','Sacramento')],supps:[],exps:[],deleted:[],sample:true};
 }
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.cases)&&!(j.sample&&j.cases.length>2&&j.cases.every(c=>c.s))){j.set=migrateSet(Object.assign(DEF(),j.set||{}));j.supps=j.supps||[];j.deleted=j.deleted||[];j.cases.forEach(c=>migrate(c,1));j.supps.forEach(x=>migrateSupp(x,1));return j}}catch(e){}return sample()}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.cases)&&!(j.sample&&j.cases.length>2&&j.cases.every(c=>c.s))){j.set=migrateSet(Object.assign(DEF(),j.set||{}));j.supps=j.supps||[];j.exps=j.exps||[];j.deleted=j.deleted||[];j.cases.forEach(c=>migrate(c,1));j.supps.forEach(x=>migrateSupp(x,1));return j}}catch(e){}return sample()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}queueSync()}
 const tomb=(id,kind)=>(st.deleted=st.deleted||[]).push({id,kind,at:new Date().toISOString()});
 st=load();
@@ -358,9 +368,12 @@ function overview(){
   const lbl={month:MONL[pd(TODAY).getMonth()],last:MONL[pd(a).getMonth()],ytd:pd(TODAY).getFullYear()+' so far',12:'Last 12 months'}[period];
   $('#finding').textContent=T.n||T.fee?`${lbl}: ${money(T.take)} take-home from ${T.n} evaluation${T.n===1?'':'s'}`:`${lbl}: no cases logged yet`;
   const pend=st.supps.filter(s=>s.status!=='billed');
-  const k=[['Billed',money(T.fee),chg(T.fee,P.fee)],['Your take-home',money(T.take),chg(T.take,P.take),'take'],['Company share',money(T.co),T.fee?Math.round(T.co/T.fee*100)+'% of billed':''],['Evaluations',T.n,T.n?money(T.take/T.n)+' take-home each':''],['Supplementals open',pend.length,pend.length?'oldest '+Math.max(...pend.map(s=>dayDiff(s.req,TODAY)))+' days':'all caught up']];
+  const ex=(st.exps||[]).filter(x=>x.date>=a&&x.date<=b).sort((x,y)=>x.date<y.date?1:-1),exT=ex.reduce((t,x)=>t+(+x.amount||0),0),exP=(st.exps||[]).filter(x=>x.date>=pa&&x.date<=pb).reduce((t,x)=>t+(+x.amount||0),0);
+  const k=[['Billed',money(T.fee),chg(T.fee,P.fee)],['Your take-home',money(T.take),chg(T.take,P.take),'take'],['Company share',money(T.co),T.fee?Math.round(T.co/T.fee*100)+'% of billed':''],['Evaluations',T.n,T.n?money(T.take/T.n)+' take-home each':''],['Other fees and charges',money(exT),exT?'take-home after these: '+money(T.take-exT):(exP?'none this period':'none logged')],['Supplementals open',pend.length,pend.length?'oldest '+Math.max(...pend.map(s=>dayDiff(s.req,TODAY)))+' days':'all caught up']];
   $('#kpis').innerHTML=k.map(x=>`<div class="kpi ${x[3]||''}"><span>${x[0]}</span><b>${x[1]}</b><em>${x[2]||'&nbsp;'}</em></div>`).join('');
   drawChart();
+  $('#exTitle').textContent='Other fees and charges · '+lbl;
+  $('#exList').innerHTML=ex.map(x=>`<li><span><b>${esc(x.label)}</b><br><span class="mute" style="font-size:14px">${fdate(x.date)}${x.co?' · '+esc(coOf(x.co).name):' · paid directly'}${x.src==='statement'?' · from statement':''}</span></span><span style="display:flex;gap:10px;align-items:center"><b class="num">${money(x.amount,1)}</b><button class="btn" data-ex="${x.id}" style="padding:6px 12px">Edit</button></span></li>`).join('')+(ex.length?`<li><span><b>Total</b></span><b class="num">${money(exT,1)}</b></li>`:'')||'<li class="empty">No other fees or charges in this period.</li>';
   const by={},bk={};cur.forEach(c=>{const key=c.kind==='OTHER'?'OTHER':c.code,o=by[key]=by[key]||{n:0,fee:0},f=calc(c).fee;o.n++;o.fee+=f;const kk=c.kind||'QME',q=bk[kk]=bk[kk]||{n:0,fee:0};q.n++;q.fee+=f});
   const mx=Math.max(1,...Object.values(by).map(o=>o.fee));
   const MIXL=Object.assign({},CODES,{OTHER:'Outside the schedule'});
@@ -371,6 +384,26 @@ function overview(){
   const bc={};cur.forEach(c=>{const o=bc[c.co]=bc[c.co]||{fee:0,take:0,n:0};const k=calc(c);o.fee+=k.fee;o.take+=k.take;o.n++});
   $('#bycos').innerHTML=st.set.cos.filter(c=>bc[c.id]).map(c=>{const o=bc[c.id];return `<div class="row"><div class="lab"><span>${esc(c.name)} <span class="mute">· ${c.pct}% to you</span></span><span class="num">${money(o.take)}</span></div><div class="bar" style="background:var(--co)"><i style="width:${o.fee?o.take/o.fee*100:0}%;background:var(--take)"></i></div><div class="mute" style="font-size:13px;margin-top:4px">${o.n} case${o.n===1?'':'s'} · ${money(o.fee)} billed</div></div>`}).join('')||'<p class="empty">No cases in this period.</p>';
 }
+const EXSUG=['DWC QME reappointment fee','QME course or continuing education','Chiropractic license renewal','BOCE renewal','Malpractice insurance','Report writing or transcription','Travel'];
+function exForm(x){const isNew=!x;x=x||{id:uid(),date:TODAY,label:'',amount:'',co:'',notes:''};
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">${isNew?'Add a charge':'Edit charge'}</h2><button class="btn sm" type="button" data-close>Close</button></div>
+  <form id="exf" class="stack" style="display:grid;gap:14px">
+  <label class="fl">What was it for<input name="label" list="exsug" required value="${esc(x.label)}" autofocus><datalist id="exsug">${EXSUG.map(v=>`<option value="${esc(v)}">`).join('')}</datalist></label>
+  <label class="fl">Date<input name="date" type="date" required value="${esc(x.date)}"></label>
+  <label class="fl">Amount<input name="amount" type="number" step="0.01" min="0" inputmode="decimal" required value="${esc(x.amount)}"></label>
+  <label class="fl">Taken out by<select name="co"><option value="">Paid directly by me</option>${st.set.cos.map(c=>`<option value="${c.id}" ${x.co===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+  <label class="fl">Notes<input name="notes" value="${esc(x.notes||'')}"></label>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="submit">Save</button>${isNew?'':'<button class="btn" type="button" id="exDel">Delete</button>'}</div></form>`);
+  $('#exf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),o=st.exps.find(y=>y.id===x.id)||(st.exps.push(x),x);
+    Object.assign(o,{label:f.get('label').trim(),date:f.get('date'),amount:+(+f.get('amount')||0).toFixed(2),co:f.get('co'),notes:f.get('notes').trim(),u:Date.now()});save();closeSheet();route();toast(isNew?'Charge added.':'Charge saved.')};
+  if(!isNew)$('#exDel').onclick=()=>{const i=st.exps.findIndex(y=>y.id===x.id),old=st.exps[i];st.exps.splice(i,1);tomb(old.id,'charge');save();closeSheet();route();toast('Charge deleted.',()=>{st.exps.push(Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})}}
+$('#exAdd').onclick=()=>exForm();
+$('#exList').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)exForm(st.exps.find(x=>x.id===b.dataset.ex))});
+/* Charges listed on a statement that aren't tied to a case (DWC fees, renewals) are logged once. */
+function stmtEnd(month){const m=(month||'').match(/(\w+)\s+(\d{4})/),i=m?MONL.findIndex(x=>x.toLowerCase()===m[1].toLowerCase()):-1;return i<0?TODAY:ymd(new Date(+m[2],i+1,0))}
+function addStmtCharges(S,co){const added=[];(S.other||[]).forEach(d=>{const date=stmtEnd(S.month);
+  if(st.exps.some(x=>x.label===d.label&&Math.abs(x.amount-d.amount)<.01&&x.date===date))return;
+  const x={id:uid(),date,label:d.label,amount:+d.amount.toFixed(2),co,notes:S.month?'From '+S.month+' statement':'From statement',src:'statement',u:Date.now()};st.exps.push(x);added.push(x.id)});return added}
 $('#period').addEventListener('click',e=>{const b=e.target.closest('button');if(b){period=b.dataset.p;overview()}});
 const chartSvg=$('#chart svg');
 function drawChart(){
@@ -684,11 +717,12 @@ function stPlan(S,co){const used=new Set();
     return {r,ref,match,dup}})}
 function openStatement(name,S){
   {const co=(st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0]).id,pl=stPlan(S,co);
-   if(pl.length&&pl.every(p=>p.dup))return skipImp(`Already imported: all ${pl.length} bill${pl.length===1?'':'s'} in ${name} are already marked paid. Nothing was changed.`)}
+   if(pl.length&&pl.every(p=>p.dup)){const ea=addStmtCharges(S,co);if(ea.length){save();route()}
+     return skipImp(`Already imported: all ${pl.length} bill${pl.length===1?'':'s'} in ${name} are already marked paid.`+(ea.length?` Logged ${ea.length} other charge${ea.length>1?'s':''} from it.`:' Nothing was changed.'))}}
   const mdp=st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0];
   const dedEach=S.rows.length?+(S.dedTotal/S.rows.length).toFixed(2):0;
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import payment statement</h2><button class="btn sm" type="button" data-close>Close</button></div>
-  <p class="mute" style="margin:8px 0 0">${esc(name)}${S.month?' · '+esc(S.month):''} · ${S.rows.length} bill${S.rows.length===1?'':'s'}${S.dedTotal?` · ${money(S.dedTotal,1)} insurance and fees, split across the bills`:''}${(S.other||[]).length?` · also taken off, not counted against cases: ${esc(S.other.map(d=>d.label+' '+money(d.amount,1)).join('; '))}`:''}. Cases already logged are marked paid with the actual amounts; others are added as paid. Names become initials.</p>
+  <p class="mute" style="margin:8px 0 0">${esc(name)}${S.month?' · '+esc(S.month):''} · ${S.rows.length} bill${S.rows.length===1?'':'s'}${S.dedTotal?` · ${money(S.dedTotal,1)} insurance and fees, split across the bills`:''}${(S.other||[]).length?` · also taken off and logged under Other fees and charges: ${esc(S.other.map(d=>d.label+' '+money(d.amount,1)).join('; '))}`:''}. Cases already logged are marked paid with the actual amounts; others are added as paid. Names become initials.</p>
   <form id="stf" novalidate><div class="fl">Management company<div class="chips">${st.set.cos.map(o=>chip('sco',o.id,o.name,S.isMdp?o===mdp:o===st.set.cos[0])).join('')}</div></div><div id="stList"></div></form>
   <div class="calc"><div class="r"><span>Paid to you on this statement</span><span class="num" id="stPay"></span></div><div class="big"><span id="stSum"></span></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="stGo">Import</button></div></div>`);
   let plan=[];
@@ -708,8 +742,9 @@ function openStatement(name,S){
           if(g){c.code=g.code;c.interp=g.interp;if(g.hours)c.hours=g.hours;if(g.pages)c.pages=g.pages}}}
       if(r.coll!=null){const base=calc(Object.assign({},c,{adj:0,payable:'',ded:''})).fee,d=+(r.coll-base).toFixed(2);c.adj=Math.abs(d)<.01?'':d}
       if(r.pay!=null)c.payable=r.pay;c.ded=dedEach;c.status='paid';if(r.bill)c.bill=String(r.bill);c.co=c.co||co;c.notes=[c.notes&&!/paid on .* statement/.test(c.notes)?c.notes:'',note].filter(Boolean).join('; ');c.u=now});
+    const exAdded=addStmtCharges(S,co);
     save();closeSheet();route();
-    toast(`Statement imported: ${plan.filter(p=>p.match&&!p.dup).length} marked paid, ${added.length} added`+(plan.some(p=>p.dup)?`, ${plan.filter(p=>p.dup).length} already imported.`:'.'),()=>{st.cases=JSON.parse(before).cases.map(c=>Object.assign(c,{u:Date.now()}));added.forEach(id=>tomb(id,'case'));save();route()})};
+    toast(`Statement imported: ${plan.filter(p=>p.match&&!p.dup).length} marked paid, ${added.length} added`+(plan.some(p=>p.dup)?`, ${plan.filter(p=>p.dup).length} already imported`:'')+(exAdded.length?`, ${exAdded.length} other charge${exAdded.length>1?'s':''} logged.`:'.'),()=>{st.cases=JSON.parse(before).cases.map(c=>Object.assign(c,{u:Date.now()}));added.forEach(id=>tomb(id,'case'));st.exps=st.exps.filter(x=>!exAdded.includes(x.id));exAdded.forEach(id=>tomb(id,'charge'));save();route()})};
 }
 
 {let dc=0;const hasFiles=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files');
@@ -723,7 +758,7 @@ const mergeRecs=(a,b,gone)=>{const o={};a.concat(b).forEach(r=>{if(r&&r.id&&!gon
 function prepOut(){st.cases.forEach(c=>{const k=calc(c);c._fee=+k.fee.toFixed(2);c._take=+k.take.toFixed(2);c._co=coOf(c.co).name});st.supps.forEach(x=>x._co=coOf(x.co).name)}
 function absorb(j){
   const dels=(j.deleted||[]).concat(st.deleted||[]),gone={};dels.forEach(d=>gone[d.id]=1);
-  st.cases=mergeRecs(j.cases||[],st.cases.filter(c=>!c.s),gone);st.supps=mergeRecs(j.supps||[],st.supps.filter(x=>!x.s),gone);
+  st.cases=mergeRecs(j.cases||[],st.cases.filter(c=>!c.s),gone);st.supps=mergeRecs(j.supps||[],st.supps.filter(x=>!x.s),gone);if(j.exps)st.exps=mergeRecs(j.exps,st.exps||[],gone);else st.exps=(st.exps||[]).filter(x=>!gone[x.id]);
   st.cases.forEach(c=>migrate(c,1));st.supps.forEach(x=>migrateSupp(x,1));
   const ids={};st.deleted=dels.filter(d=>d&&d.id&&!ids[d.id]&&(ids[d.id]=1));
   if(j.set&&(+j.set.u||0)>=(+st.set.u||0))st.set=migrateSet(Object.assign(DEF(),j.set));st.sample=false;
@@ -747,21 +782,22 @@ let G={on:false,email:'',sheet:'',tok:'',exp:0,last:0,err:'',need:false,dirty:0}
 try{Object.assign(G,JSON.parse(localStorage.getItem(GK)||'{}'))}catch(e){}
 const saveG=()=>{try{localStorage.setItem(GK,JSON.stringify(G))}catch(e){}};
 const tokOK=()=>G.tok&&Date.now()<G.exp;
-let gisP=null,tc=null,tokWait=[],gBusy=false,gAgain=false,gT=null;
-function loadGis(){return gisP||(gisP=new Promise((ok,no)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=ok;s.onerror=()=>{gisP=null;no(new Error('net'))};document.head.appendChild(s)}))}
-function tokenClient(){if(tc)return tc;
-  const done=(err,r)=>{const w=tokWait;tokWait=[];w.forEach(f=>err?f.no(new Error(err)):f.ok(r))};
-  tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
-    callback:r=>{if(r.error)return done(r.error);if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))return done('scope');G.tok=r.access_token;G.exp=Date.now()+((+r.expires_in||3600)-120)*1000;G.need=false;saveG();done(null,r)},
-    error_callback:e=>done(e&&e.type||'popup')});return tc}
-function getToken(prompt){return new Promise((ok,no)=>{tokWait.push({ok,no});tokenClient().requestAccessToken({prompt,login_hint:G.email||undefined})})}
+let gBusy=false,gAgain=false,gT=null;
+/* Sign-in goes to Google's own page and comes back here, so no pop-up window can be blocked. */
+function gRedirect(prompt){const k=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  try{sessionStorage.setItem('mll-oauth',JSON.stringify({s:k,h:location.hash&&!/access_token|error=/.test(location.hash)?location.hash:'',silent:prompt==='none'}))}catch(e){}
+  const u=new URL('https://accounts.google.com/o/oauth2/v2/auth'),q={client_id:CID,redirect_uri:location.origin+'/',response_type:'token',scope:SCOPE,include_granted_scopes:'true',state:k,prompt:prompt||'',login_hint:G.email||''};
+  Object.keys(q).forEach(x=>q[x]&&u.searchParams.set(x,q[x]));location.assign(u.toString())}
 async function gapi(url,opt={}){
   const r=await fetch(url,Object.assign({},opt,{headers:{Authorization:'Bearer '+G.tok,'Content-Type':'application/json'}}));
   if(r.status===401){G.exp=0;G.need=true;saveG();throw new Error('auth')}
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}const e=new Error(m||'http '+r.status);e.status=r.status;throw e}
   return r.status===204?null:r.json()}
 const SH='https://sheets.googleapis.com/v4/spreadsheets',DR='https://www.googleapis.com/drive/v3/files';
-const TABS={Cases:['id','date','applicant / case','type','company','city','pages','billed','company share','take-home','status','notes','updated','data'],Supplementals:['id','requested','applicant / case','company','pages','status','notes','updated','data'],Deleted:['id','kind','deleted at'],Settings:['key','value']};
+const TABS={Cases:['id','date','applicant / case','type','company','city','pages','billed','company share','take-home','status','notes','updated','data'],Supplementals:['id','requested','applicant / case','company','pages','status','notes','updated','data'],Deleted:['id','kind','deleted at'],Settings:['key','value'],'Other Charges':['id','date','description','taken out by','amount','source','notes','updated','data']};
+async function ensureTabs(id){const m=await gapi(SH+'/'+id+'?fields=sheets.properties(title,sheetId)'),have=m.sheets.map(x=>x.properties.title),miss=Object.keys(TABS).filter(t=>!have.includes(t));if(!miss.length)return;
+  const r=await gapi(SH+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:miss.map(t=>({addSheet:{properties:{title:t,gridProperties:{frozenRowCount:1}}}}))})});
+  await gapi(SH+'/'+id+'/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:miss.map(t=>({range:"'"+t+"'!A1",values:[TABS[t]]}))})})}
 async function findSheet(){
   if(G.sheet){try{const f=await gapi(DR+'/'+G.sheet+'?fields=id,trashed');if(f&&!f.trashed)return G.sheet}catch(e){if(e.message==='auth')throw e}}
   const q=encodeURIComponent("appProperties has { key='mll' and value='1' } and trashed=false");
@@ -775,12 +811,12 @@ async function findSheet(){
   await gapi(SH+'/'+id+':batchUpdate',{method:'POST',body:JSON.stringify({requests:names.map((t,i)=>({repeatCell:{range:{sheetId:i+1,startRowIndex:0,endRowIndex:1},cell:{userEnteredFormat:{textFormat:{bold:true}}},fields:'userEnteredFormat.textFormat.bold'}}))})});
   G.sheet=id;saveG();return id}
 async function gRead(id){
-  const rg=['Cases!A2:N','Supplementals!A2:I','Deleted!A2:C','Settings!A2:B'];
+  const rg=['Cases!A2:N','Supplementals!A2:I','Deleted!A2:C','Settings!A2:B',"'Other Charges'!A2:I"];
   const r=await gapi(SH+'/'+id+'/values:batchGet?'+rg.map(x=>'ranges='+encodeURIComponent(x)).join('&')+'&valueRenderOption=UNFORMATTED_VALUE');
   const v=i=>(r.valueRanges&&r.valueRanges[i]&&r.valueRanges[i].values)||[];
   const js=(rows,col)=>rows.map(x=>{try{const o=JSON.parse(x[col]);return o&&o.id?o:null}catch(e){return null}}).filter(Boolean);
   let set=null;v(3).forEach(x=>{if(x[0]==='settings')try{set=JSON.parse(x[1])}catch(e){}});
-  return {cases:js(v(0),13),supps:js(v(1),8),deleted:v(2).filter(x=>x[0]).map(x=>({id:String(x[0]),kind:x[1]||'',at:x[2]||''})),set}}
+  return {cases:js(v(0),13),supps:js(v(1),8),exps:js(v(4),8),deleted:v(2).filter(x=>x[0]).map(x=>({id:String(x[0]),kind:x[1]||'',at:x[2]||''})),set}}
 async function gWrite(id){
   const when=u=>u?new Date(+u).toLocaleString('en-US'):'';
   const cs=st.cases.filter(c=>!c.s).slice().sort((x,y)=>x.date<y.date?1:-1),ss=st.supps.filter(x=>!x.s).slice().sort((x,y)=>x.req<y.req?1:-1);
@@ -789,34 +825,37 @@ async function gWrite(id){
       return [c.id,c.date,c.ref,t,c._co||c.co,c.loc||'',+c.pages||0,+c._fee||0,+((+c._fee||0)-(+c._take||0)).toFixed(2),+c._take||0,c.status,c.notes||'',when(c.u),JSON.stringify(c)]}),
     Supplementals:ss.map(x=>[x.id,x.req||'',x.ref||'',x._co||x.co||'',+x.pages||0,x.status||'',x.notes||'',when(x.u),JSON.stringify(x)]),
     Deleted:(st.deleted||[]).map(d=>[d.id,d.kind||'',d.at||'']),
-    Settings:[['settings',JSON.stringify(st.set)]]};
-  await gapi(SH+'/'+id+'/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:Object.keys(rows).filter(t=>rows[t].length).map(t=>({range:t+'!A2',values:rows[t]}))})});
-  await gapi(SH+'/'+id+'/values:batchClear',{method:'POST',body:JSON.stringify({ranges:Object.keys(rows).map(t=>t+'!A'+(rows[t].length+2)+':Z')})})}
+    Settings:[['settings',JSON.stringify(st.set)]],
+    'Other Charges':(st.exps||[]).slice().sort((x,y)=>x.date<y.date?1:-1).map(x=>[x.id,x.date,x.label,x.co?coOf(x.co).name:'Paid directly',+x.amount||0,x.src==='statement'?'statement':'added by hand',x.notes||'',when(x.u),JSON.stringify(x)])};
+  await gapi(SH+'/'+id+'/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:Object.keys(rows).filter(t=>rows[t].length).map(t=>({range:"'"+t+"'!A2",values:rows[t]}))})});
+  await gapi(SH+'/'+id+'/values:batchClear',{method:'POST',body:JSON.stringify({ranges:Object.keys(rows).map(t=>"'"+t+"'!A"+(rows[t].length+2)+':Z')})})}
 function queueSync(){G.dirty=(G.dirty||0)+1;saveG();if(G.on){clearTimeout(gT);gT=setTimeout(()=>gSync(),1500)}else if(SY.key){clearTimeout(gT);gT=setTimeout(()=>legacySync(),1500)}}
 async function gSync(manual){
   if(!G.on)return;
   if(gBusy){gAgain=true;return}
-  if(!tokOK()){G.need=true;saveG();gUI();if(!manual)return;try{await loadGis();await getToken('')}catch(e){gUI();return}}
+  if(!tokOK()){G.need=true;saveG();gUI();if(manual)gRedirect('');return}
   gBusy=true;gUI();const d0=G.dirty||0;
   try{
     if(SY.key)await legacySync();
-    const id=await findSheet();absorb(await gRead(id));prepOut();await gWrite(id);
+    const id=await findSheet();if(G.tabsOk!==id){await ensureTabs(id);G.tabsOk=id;saveG()}absorb(await gRead(id));prepOut();await gWrite(id);
     if(SY.key){SY.key='';saveSY()}
     G.last=Date.now();G.err='';if((G.dirty||0)===d0)G.dirty=0;saveG();if(manual)toast('Synced with your Google Sheet.')
   }catch(e){if(e.message!=='auth')G.err="Couldn't reach Google just now. Your changes are saved on this device and will sync next time.";saveG();if(manual)toast(G.err||'Google asked you to sign in again. Click Sync now.')}
   finally{gBusy=false;gUI();if(gAgain){gAgain=false;gSync()}}}
-async function gSignIn(){
-  if(!CID){toast('Google sign-in is being set up. Check back soon.');return}
-  try{await loadGis();await getToken(G.email?'':'select_account')}catch(e){if(!/popup_closed|access_denied/.test(e.message))toast(e.message==='scope'?'Please tick the box that lets MedLegal Tracker save to your Google Drive, then try again.':"Couldn't open Google sign-in. If your browser blocked a pop-up, allow it for this site and try again.");return}
+function gSignIn(){if(!CID){toast('Google sign-in is being set up. Check back soon.');return}gRedirect(G.email?'':'select_account')}
+async function gBack(o){
+  if(o.err){if(!o.silent)toast(o.err==='access_denied'?"Google sign-in was cancelled. If Google said the app is being tested, sign in with garundoc@gmail.com or ask Dr. Cortjens to add your Google account.":"Google sign-in didn't finish ("+o.err+"). Try again.");else{try{sessionStorage.setItem('mll-nosilent','1')}catch(e){}G.need=true;saveG();gUI()}return}
+  if(!/drive\.file/.test(o.scope)){toast('Please tick the box that lets MedLegal Tracker save to your Google Drive, then sign in again.');return}
+  G.tok=o.tok;G.exp=Date.now()+(o.exp-120)*1000;G.need=false;
   try{const a=await gapi('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');const em=a.user.emailAddress;if(em!==G.email){G.sheet=''}G.email=em}catch(e){}
-  if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
-  G.on=true;G.err='';saveG();await gSync(true)}
+  if(!G.on&&st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+  const first=!G.on;G.on=true;G.err='';saveG();await gSync(first||!o.silent)}
 async function gSignOut(){
   if(G.dirty&&tokOK())await gSync(true);
   if(G.dirty){toast("Some changes haven't reached your Google Sheet yet. Click Sync now first, then sign out.");return}
-  try{if(window.google&&G.tok)google.accounts.oauth2.revoke(G.tok,()=>{})}catch(e){}
+  try{if(G.tok)fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(G.tok),{method:'POST',mode:'no-cors'}).catch(()=>{})}catch(e){}
   G={on:false,email:'',sheet:'',tok:'',exp:0,last:0,err:'',need:false,dirty:0};saveG();
-  st={set:DEF(),cases:[],supps:[],deleted:[],sample:false};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
+  st={set:DEF(),cases:[],supps:[],exps:[],deleted:[],sample:false};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
   render(curView());gUI();toast('Signed out. Your cases are safe in your Google Sheet and were removed from this browser.')}
 function gUI(){
   const ban=$('#gBanner');if(ban){ban.hidden=!CID||(G.on&&!G.need);const p=ban.querySelector('p'),b=ban.querySelector('button');
@@ -830,8 +869,6 @@ $('#g-now').onclick=()=>gSync(true);
 $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your old sync code first.');return}SY.key=k;SY.api=SY.api||(window.MLL_CONFIG&&MLL_CONFIG.api)||'';SY.last=0;saveSY();
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
-/* When Google's hour-long pass runs out, the next tap on the page quietly renews it. */
-document.addEventListener('pointerdown',e=>{if(G.on&&!tokOK()&&!gBusy&&tc&&!e.target.closest('[data-gsign],#g-now,#g-out'))getToken('').then(()=>gSync()).catch(()=>gUI())},true);
 addEventListener('focus',()=>{if(G.on&&tokOK()&&Date.now()-G.last>30000)gSync();else if(!G.on&&SY.key&&Date.now()-SY.last>30000)legacySync()});
 const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
 
@@ -841,8 +878,12 @@ function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplem
 window.__mll={calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
-gUI();if(CID)loadGis().then(()=>{tokenClient()}).catch(()=>{});
-if(G.on){if(tokOK())gSync();else{G.need=true;gUI()}}else if(SY.key)legacySync();
+gUI();
+/* Google's pass lasts an hour. When it has run out, opening the tracker quietly fetches a new one (a quick hop to Google and back). */
+let noSilent=false;try{noSilent=!!sessionStorage.getItem('mll-nosilent')}catch(e){}
+if(window.__oauth)gBack(window.__oauth);
+else if(G.on){if(tokOK())gSync();else if(CID&&navigator.onLine!==false&&!noSilent)gRedirect('none');else{G.need=true;gUI()}}
+else if(SY.key)legacySync();
 }
 </script>
 </body>

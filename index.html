@@ -61,7 +61,6 @@ button,select,input,textarea{font:inherit;color:inherit}
     <nav class="tabs" aria-label="Sections">
       <a href="#overview" data-v="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Overview</a>
       <a href="#cases" data-v="cases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Cases</a>
-      <a href="#supplementals" data-v="supplementals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 15h6"/></svg>Supplementals<span class="badge" id="sbadge" hidden></span></a>
       <a href="#setup" data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
     </nav>
     <button class="btn add" id="newCase">+ New case</button>
@@ -124,7 +123,7 @@ svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke
     </div>
     <div class="grid3">
       <div class="panel"><h2>Reports due</h2><ul class="list" id="due"></ul></div>
-      <div class="panel"><h2>Supplementals waiting</h2><ul class="list" id="waiting"></ul></div>
+      <div class="panel"><h2>Supplementals in progress</h2><ul class="list" id="waiting"></ul></div>
       <div class="panel"><h2>By company</h2><div class="rows" id="bycos"></div></div>
     </div>
     <div class="panel" style="margin-top:20px" id="askPanel">
@@ -379,7 +378,7 @@ const kindTag=c=>c.kind&&c.kind!=='QME'?(c.kind==='OTHER'?'Other':c.kind)+' ':''
 
 /* ---------- routing ---------- */
 const VIEWS=['overview','cases','supplementals','setup'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';$$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));$$('.tabs a').forEach(a=>a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));render(v)}
+function route(){if(location.hash==='#supplementals'){history.replaceState(null,'','#cases');setTimeout(()=>{$('#fc').value='c:ML203';cases()},0)}const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';$$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));$$('.tabs a').forEach(a=>a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));render(v)}
 addEventListener('hashchange',route);
 
 /* ---------- overview ---------- */
@@ -403,7 +402,7 @@ function overview(){monthNudge();
   const [a,b,pa,pb]=inPeriod(period),cur=between(a,b),prev=between(pa,pb),T=tot(cur),P=tot(prev);
   const lbl={month:MONL[pd(TODAY).getMonth()],last:MONL[pd(a).getMonth()],ytd:pd(TODAY).getFullYear()+' so far',12:'Last 12 months'}[period];
   $('#finding').textContent=T.n||T.fee?`${lbl}: ${money(T.take)} take-home from ${T.n} evaluation${T.n===1?'':'s'}`:`${lbl}: no cases logged yet`;
-  const pend=st.supps.filter(s=>s.status!=='billed');
+  const pend=st.cases.filter(c=>c.code==='ML203'&&c.status==='report'&&!c.s).map(c=>({c,req:c.date,ref:c.ref,co:c.co}));
   const ex=(st.exps||[]).filter(x=>x.date>=a&&x.date<=b).sort((x,y)=>x.date<y.date?1:-1),exT=ex.reduce((t,x)=>t+(+x.amount||0),0),exP=(st.exps||[]).filter(x=>x.date>=pa&&x.date<=pb).reduce((t,x)=>t+(+x.amount||0),0);
   const k=[['Billed',money(T.fee),chg(T.fee,P.fee)],['Your take-home',money(T.take),chg(T.take,P.take),'take'],['Company share',money(T.co),T.fee?Math.round(T.co/T.fee*100)+'% of billed':''],['Evaluations',T.n,T.n?money(T.take/T.n)+' take-home each':''],['Other fees and charges',money(exT),exT?'take-home after these: '+money(T.take-exT):(exP?'none this period':'none logged')],['Supplementals open',pend.length,pend.length?'oldest '+Math.max(...pend.map(s=>dayDiff(s.req,TODAY)))+' days':'all caught up']];
   $('#kpis').innerHTML=k.map(x=>`<div class="kpi ${x[3]||''}"><span>${x[0]}</span><b>${x[1]}</b><em>${x[2]||'&nbsp;'}</em></div>`).join('');
@@ -418,7 +417,7 @@ function overview(){monthNudge();
   $('#mix').innerHTML=(Object.keys(MIXL).filter(c=>by[c]).map(c=>`<div class="row"><div class="lab"><span><span class="code">${c==='OTHER'?'Other':c}</span> <span class="mute">${MIXL[c]} · ${by[c].n}</span></span><span class="num">${money(by[c].fee)}</span></div><div class="bar"><i style="width:${by[c].fee/mx*100}%"></i></div></div>`).join('')||'<p class="empty">No cases in this period.</p>')+(Object.keys(bk).length?`<p class="mute" style="font-size:14px;margin:6px 0 0;border-top:1px solid var(--line);padding-top:10px">By case type: ${Object.keys(KINDS).filter(k=>bk[k]).map(k=>`${k==='OTHER'?'Other':k} ${bk[k].n} (${money(bk[k].fee)})`).join(' · ')}</p>`:'');
   const due=st.cases.filter(c=>c.status==='report'&&c.code!=='ML204'&&c.code!=='ML200').map(c=>({c,d:dayDiff(TODAY,addDays(c.date,30))})).sort((x,y)=>x.d-y.d);
   $('#due').innerHTML=due.slice(0,6).map(({c,d})=>`<li><span><b>${esc(c.ref)}</b><br><span class="mute" style="font-size:14px">${c.code} · seen ${fdate(c.date)}</span></span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pill ${d<0?'red':d<=7?'amb':''}">${d<0?-d+' days late':d===0?'Due today':d+' days left'}</span><button class="btn sm" type="button" data-sent="${esc(c.id)}">Submitted</button><button class="btn sm" type="button" data-noshow="${esc(c.id)}">No-show</button></span></li>`).join('')||'<li class="empty">No reports waiting. Nice.</li>';
-  $('#waiting').innerHTML=pend.sort((x,y)=>x.req<y.req?-1:1).slice(0,6).map(s=>{const d=dayDiff(s.req,TODAY);return `<li><span><b>${esc(s.ref)}</b><br><span class="mute" style="font-size:14px">${SST.find(x=>x[0]===s.status)[1]} · ${esc(coOf(s.co).name)}</span></span><span class="pill ${d>30?'red':d>14?'amb':''}">${d} days</span></li>`}).join('')||'<li class="empty">No open requests.</li>';
+  $('#waiting').innerHTML=pend.sort((x,y)=>x.req<y.req?-1:1).slice(0,6).map(s=>{const d=dayDiff(s.req,TODAY);return `<li><span><b>${esc(s.ref)}</b><br><span class="mute" style="font-size:14px">ML203 · requested ${fdate(s.req)} · ${esc(coOf(s.co).name)}</span></span><span class="pill ${d>30?'red':d>14?'amb':''}">${d} days</span></li>`}).join('')||'<li class="empty">No supplementals in progress. When one is requested, add it with + New case and pick ML203.</li>';
   const bc={};cur.forEach(c=>{const o=bc[c.co]=bc[c.co]||{fee:0,take:0,n:0};const k=calc(c);o.fee+=k.fee;o.take+=k.take;o.n++});
   $('#bycos').innerHTML=st.set.cos.filter(c=>bc[c.id]).map(c=>{const o=bc[c.id];return `<div class="row"><div class="lab"><span>${esc(c.name)} <span class="mute">· ${c.pct}% to you</span></span><span class="num">${money(o.take)}</span></div><div class="bar" style="background:var(--co)"><i style="width:${o.fee?o.take/o.fee*100:0}%;background:var(--take)"></i></div><div class="mute" style="font-size:13px;margin-top:4px">${o.n} case${o.n===1?'':'s'} · ${money(o.fee)} billed</div></div>`}).join('')||'<p class="empty">No cases in this period.</p>';
 }
@@ -439,9 +438,9 @@ $('#exAdd').onclick=()=>exForm();
 $('#icsBtn').onclick=()=>{const d=pd(TODAY),y=d.getFullYear(),m=d.getMonth()+(d.getDate()>=3?1:0),start=new Date(y,m,3),p=n=>String(n).padStart(2,'0'),ds=`${start.getFullYear()}${p(start.getMonth()+1)}03`;
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MedLegal Tracker//EN','BEGIN:VEVENT','UID:mll-monthly-'+Date.now()+'@medlegalledger.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',`DTSTART:${ds}T090000`,`DTEND:${ds}T091500`,'RRULE:FREQ=MONTHLY;BYMONTHDAY=3','SUMMARY:Import last month\'s statements into MedLegal Tracker','DESCRIPTION:Open https://medlegalledger.com and drop your MD Panel and other statements on the Cases page.','URL:https://medlegalledger.com/#cases','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Import statements','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='MedLegal Tracker monthly reminder.ics';document.body.appendChild(a);a.click();a.remove();toast('Calendar file downloaded. Open it to add the monthly reminder.')};
-function markNoShow(c){const old=JSON.stringify(c),pg=+c.pages||0;c.code='ML200';c.interp=false;c.status='billed';c.sent=TODAY;c.pages='';
-  c.notes=[c.notes,'No-show',pg>200?`${pg} pages of records received: if you write a record review report within 30 days, add the pages back to bill ${money((pg-200)*3,1)} more`:''].filter(Boolean).join('; ');c.u=Date.now();save();route();
-  toast(`${c.ref} marked as a no-show: billed as ML200 missed appointment, ${money(calc(c).fee,1)}.`,()=>{const o=JSON.parse(old);Object.keys(c).forEach(k=>delete c[k]);Object.assign(c,o,{u:Date.now()});save();route()})}
+function markNoShow(c){const old=JSON.stringify(c);c.code='ML200';c.interp=false;c.status='billed';c.sent=TODAY;
+  c.notes=[c.notes,'No-show'].filter(Boolean).join('; ');c.u=Date.now();save();route();
+  toast(`${c.ref} marked as a no-show: ML200 missed appointment, ${money(calc(c).fee,1)}`+(+c.pages>200?` including ${+c.pages-200} pages over 200.`:+c.pages?'.':'. Add the page count to the case if records came in; pages over 200 add $3 each.'),()=>{const o=JSON.parse(old);Object.keys(c).forEach(k=>delete c[k]);Object.assign(c,o,{u:Date.now()});save();route()})}
 $('#due').addEventListener('click',e=>{const n=e.target.closest('[data-noshow]');if(n){const c=st.cases.find(x=>x.id===n.dataset.noshow);if(c)markNoShow(c);return}
   const b=e.target.closest('[data-sent]');if(!b)return;const c=st.cases.find(x=>x.id===b.dataset.sent);if(!c)return;
   c.status='billed';c.sent=TODAY;c.u=Date.now();save();route();toast(`${c.ref}'s report marked submitted today.`,()=>{c.status='report';delete c.sent;c.u=Date.now();save();route()})});
@@ -516,9 +515,9 @@ function openCase(c){
     <label class="fl" data-show="spec">Specialty modifier <span class="hint">Applies to ML201 to ML203. Your default is set in Settings.</span><select id="f-spec">${Object.entries(SPECS).map(([k,l])=>`<option value="${k}" ${(c.spec||'std')===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
     <label data-show="interp" style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" id="f-interp" ${c.interp?'checked':''} style="width:22px;min-height:22px"> Interpreter or communication barrier (-93, adds 10%)</label>
     <div class="fl">Company<div class="chips">${st.set.cos.map(o=>chip('co',o.id,o.name+' ('+o.pct+'%)',c.co===o.id)).join('')}</div></div>
-    <div class="two"><label class="fl">Date seen<input id="f-date" type="date" value="${esc(c.date)}" required></label><label class="fl">Office or city<input id="f-loc" value="${esc(c.loc)}" placeholder="Fresno"></label></div>
+    <div class="two"><label class="fl"><span id="dLab">Date seen</span><input id="f-date" type="date" value="${esc(c.date)}" required></label><label class="fl">Office or city<input id="f-loc" value="${esc(c.loc)}" placeholder="Fresno"></label></div>
     <label class="fl">Applicant initials and case number <span class="hint">Initials only: a full name is turned into initials when you save</span><input id="f-ref" value="${esc(c.ref)}" placeholder="J.R. ADJ12345678" autofocus autocomplete="off"></label>
-    <label class="fl" data-show="pages">Pages of records reviewed<input id="f-pages" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.pages)}" placeholder="0"></label>
+    <label class="fl" data-show="pages"><span id="pLab">Pages of records reviewed</span><input id="f-pages" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.pages)}" placeholder="0"></label>
     <div data-show="depo" class="fl">Deposition<div class="chips">${chip('depo','held','Took place',c.depo!=='cancel')}${chip('depo','cancel','Cancelled',c.depo==='cancel')}</div></div>
     <label class="fl" data-show="hours"><span id="hLab">Hours, including preparation and travel</span> <span class="hint">Billed by the quarter hour</span><input id="f-hours" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(c.hours)}"></label>
     <label class="fl" data-show="notice">Days of notice before it was cancelled<input id="f-notice" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.notice)}"></label>
@@ -534,7 +533,7 @@ function openCase(c){
   const read=()=>{const v=n=>(document.querySelector(`#cf [name=${n}]:checked`)||{}).value;return Object.assign({},c,{kind:v('kind')||'QME',spec:$('#f-spec').value,interp:$('#f-interp').checked,code:v('code'),co:v('co'),depo:v('depo')||'held',status:v('status'),date:$('#f-date').value||TODAY,loc:$('#f-loc').value.trim(),ref:$('#f-ref').value.trim(),pages:$('#f-pages').value,hours:$('#f-hours').value,notice:$('#f-notice').value,amt:$('#f-amt').value,adj:$('#f-adj').value,notes:$('#f-notes').value.trim()})};
   const upd=()=>{const x=read(),k=calc(x),oth=x.kind==='OTHER',dep=!oth&&x.code==='ML204',sr=!oth&&x.code==='ML205',ev=!oth&&['ML201','ML202','ML203'].includes(x.code);
     const show={code:!oth,spec:ev,interp:ev&&x.code!=='ML203',pages:!oth&&!dep&&!sr,depo:dep,hours:(dep&&x.depo!=='cancel')||sr,notice:dep&&x.depo==='cancel',amt:oth};
-    $('#hLab').textContent=sr?'Hours of recordings reviewed':'Hours of testimony';
+    $('#dLab').textContent=x.code==='ML203'?'Date requested':x.code==='ML204'?'Date of testimony':'Date seen';$('#pLab').textContent=x.code==='ML200'?'Pages of records received (over 200 add $3 each)':'Pages of records reviewed';$('#hLab').textContent=sr?'Hours of recordings reviewed':'Hours, including preparation and travel';
     $$('#cf [data-show]').forEach(e=>e.hidden=!show[e.dataset.show]);
     $('#cN').textContent=k.note;$('#cB').textContent=money(k.fee,1)+' billed';$('#cC').textContent=money(k.fee-k.gross,1)+(k.actual?' (from statement)':' ('+(100-k.pct)+'%)');$('#cD').textContent='−'+money(k.ded,1);$('#cDrow').hidden=!k.ded;$('#cT').textContent=money(k.take,1)};
   $('#cf').addEventListener('input',upd);$('#cf').addEventListener('change',upd);upd();
@@ -557,7 +556,7 @@ function supplementals(){
     return `<div class="col"><h3>${l}<span class="mute">${items.length}</span></h3>${items.map(s=>{const d=dayDiff(s.req,TODAY);return `<div class="card"><div class="t"><span>${esc(s.ref)}</span>${k!=='billed'?`<span class="pill ${d>30?'red':d>14?'amb':''}">${d}d</span>`:''}</div>
     <dl><dt>Company</dt><dd>${esc(coOf(s.co).name)}</dd><dt>Requested</dt><dd>${fdate(s.req)}</dd><dt>Pages</dt><dd>${(+s.pages||0).toLocaleString()}${Math.max(0,s.pages-sched(s.req).fees.ML203.incl)?` <span class="over">+${s.pages-sched(s.req).fees.ML203.incl}</span>`:''}</dd>${s.kind&&s.kind!=='QME'?`<dt>Case type</dt><dd>${esc(KINDS[s.kind]||s.kind)}</dd>`:''}<dt>ML203 fee</dt><dd>${money(suppFee(s),1)}</dd><dt>Your share</dt><dd>${money(suppFee(s)*coOf(s.co).pct/100,1)}</dd></dl>
     <div class="acts"><button class="btn sm" data-edit="${esc(s.id)}">Edit</button>${k==='served'?`<button class="btn sm pri" data-bill="${esc(s.id)}">Bill as ML203</button>`:i<2?`<button class="btn sm" data-mv="${esc(s.id)}">Move to ${SST[i+1][1]}</button>`:''}</div></div>`}).join('')||'<p class="empty" style="margin-top:8px">None</p>'}</div>`}).join('');
-  const n=open.length,b=$('#sbadge');b.hidden=!n;b.textContent=n;
+  const n=open.length,b=$('#sbadge');if(b){b.hidden=!n;b.textContent=n}
 }
 $('#board').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const s=st.supps.find(x=>x.id===(t.dataset.edit||t.dataset.mv||t.dataset.bill));if(!s)return;
   if(t.dataset.edit)return openSupp(s);
@@ -694,22 +693,22 @@ function parseAgenda(pages){
     if(m=s.match(new RegExp('^('+MONTHS+')\\s+(\\d{1,2}),\\s*(\\d{4})$'))){finish();date=m[3]+'-'+pad(MONL.indexOf(m[1])+1)+'-'+pad(m[2]);continue}
     if(/^Office\b/.test(s)){finish();const a=[s.replace(/^Office\s*/,''),...rows.filter(q=>q!==r&&same(q,r)&&q.x>r.x).map(q=>q.s)].join(' ');const parts=a.split(',').map(t=>t.trim()).filter(Boolean);city=parts.length>=3?parts[parts.length-2]:(parts[1]||parts[0]||'');continue}
     if(s==='Examinee'){finish();const lab=t=>{const q=rows.find(q=>same(q,r)&&q.s===t);return q?q.x:null};
-      blk={date,city,cols:{ex:r.x,ty:lab('Type'),bp:lab('Body Parts'),int:lab('Interpreter')},name:[],type:[],interp:[],pages:'',unpaid:false,virtual:false};mode='main';continue}
+      blk={date,city,cols:{ex:r.x,ty:lab('Type'),bp:lab('Body Parts'),int:lab('Interpreter')},name:[],type:[],interp:[],pages:'',unpaid:false,virtual:false,left:''};mode='main';continue}
     if(!blk)continue;
     if(s==='Assistant'){mode='after';const q=rows.find(q=>same(q,r)&&q.s==='# of Pages');blk.pgx=q?q.x:null;continue}
     if(['Type','Body Parts','Interpreter','# of Pages','Documents'].includes(s))continue;
-    if(r.x<blk.cols.ex-4){if(/virtual/i.test(s))blk.virtual=true;continue}
+    if(r.x<blk.cols.ex-4){if(/virtual/i.test(s))blk.virtual=true;blk.left+=' '+s;if(/no\s*-?\s*show/i.test(blk.left))blk.noshow=true;continue}
     if(mode==='main'){const c=blk.cols;
       if(/^(Unpaid|Paid)$/i.test(s)){blk.unpaid=/^unpaid$/i.test(s);continue}
       if(c.ty==null||r.x<c.ty-4)blk.name.push(s);else if(c.bp==null||r.x<c.bp-4)blk.type.push(s);else if(c.int!=null&&r.x>=c.int-4)blk.interp.push(s)}
     else if(mode==='after'&&blk.pgx!=null&&Math.abs(r.x-blk.pgx)<60&&/^[\d,]+$/.test(s))blk.pages=+s.replace(/,/g,'')}
   finish();return out}
-function agendaCase(b,co){const t=b.type.join(' '),code=/depo|testimon/i.test(t)?'ML204':/supp/i.test(t)?'ML203':/re-?eval|follow|re-?exam/i.test(t)?'ML202':/missed|fail|no.?show/i.test(t)?'ML200':'ML201';
+function agendaCase(b,co){const t=b.type.join(' '),code=b.noshow&&!/depo|testimon/i.test(t)?'ML200':/depo|testimon/i.test(t)?'ML204':/supp/i.test(t)?'ML203':/re-?eval|follow|re-?exam/i.test(t)?'ML202':/missed|fail|no.?show/i.test(t)?'ML200':'ML201';
   const kind=/sibtf/i.test(t)?'SIBTF':/\bAME\b|agreed/i.test(t)?'AME':'QME',future=b.date>TODAY;
   return {id:uid(),u:Date.now(),kind,spec:st.set.spec||'std',interp:/^yes/i.test(b.interp.join(' ')),date:b.date,ref:cleanRef(b.name.join(' ')),code,co,loc:b.virtual&&code==='ML204'?'Remote':b.city,pages:b.pages||'',hours:'',depo:'held',notice:'',amt:'',adj:'',
-    status:code==='ML204'?'billed':dayDiff(b.date,TODAY)<30?'report':'billed',notes:['From agenda',future?'scheduled, not yet seen':'',b.unpaid?'marked unpaid':''].filter(Boolean).join('; ')}}
+    status:code==='ML204'||code==='ML200'?'billed':dayDiff(b.date,TODAY)<30?'report':'billed',notes:['From agenda',b.noshow?'No-show':'',future?'scheduled, not yet seen':'',b.unpaid?'marked unpaid':''].filter(Boolean).join('; ')}}
 function openAgenda(name,blocks,isMdp){
-  {const fresh=blocks.filter(b=>{const c=agendaCase(b,st.set.cos[0].id),ex=st.cases.find(x=>x.date===c.date&&sameApp(x.ref,c.ref));return !ex||(c.interp&&!ex.interp&&['ML201','ML202'].includes(ex.code))||(c.loc&&!ex.loc)||(c.pages&&!(+ex.pages)&&!['ML204','ML205'].includes(ex.code))});
+  {const fresh=blocks.filter(b=>{const c=agendaCase(b,st.set.cos[0].id),ex=st.cases.find(x=>x.date===c.date&&sameApp(x.ref,c.ref));return !ex||(c.interp&&!ex.interp&&['ML201','ML202'].includes(ex.code))||(c.loc&&!ex.loc)||(c.pages&&!(+ex.pages)&&!['ML204','ML205'].includes(ex.code))||(c.code==='ML200'&&ex.code!=='ML200'&&ex.status!=='paid')});
    if(!fresh.length)return skipImp(`Already imported: every appointment in ${name} is already in your tracker. Nothing was added.`)}
   const mdp=st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0];
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import agenda</h2><button class="btn sm" type="button" data-close>Close</button></div>
@@ -721,14 +720,14 @@ function openAgenda(name,blocks,isMdp){
   <div class="calc"><div class="big"><span id="agSum"></span></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="agGo">Import</button></div></div>`);
   let rows=[];
   const build=()=>{const co=($('#agf [name=aco]:checked')||{}).value;const prev=new Map(rows.map(r=>[r.key,r.on]));
-    rows=blocks.map((b,i)=>{const c=agendaCase(b,co),ex=st.cases.find(x=>x.date===c.date&&sameApp(x.ref,c.ref)),dup=!!ex,key=i,fix=[];if(ex){if(c.interp&&!ex.interp&&['ML201','ML202'].includes(ex.code))fix.push('interpreter');if(c.loc&&!ex.loc)fix.push('city');if(c.pages&&!(+ex.pages)&&!['ML204','ML205'].includes(ex.code))fix.push('pages')}return {key,c,dup,ex,fix,on:prev.has(key)?prev.get(key):(!dup||fix.length>0)}});
+    rows=blocks.map((b,i)=>{const c=agendaCase(b,co),ex=st.cases.find(x=>x.date===c.date&&sameApp(x.ref,c.ref)),dup=!!ex,key=i,fix=[];if(ex){if(c.interp&&!ex.interp&&['ML201','ML202'].includes(ex.code))fix.push('interpreter');if(c.loc&&!ex.loc)fix.push('city');if(c.pages&&!(+ex.pages)&&!['ML204','ML205'].includes(ex.code))fix.push('pages');if(c.code==='ML200'&&ex.code!=='ML200'&&ex.status!=='paid')fix.push('no-show')}return {key,c,dup,ex,fix,on:prev.has(key)?prev.get(key):(!dup||fix.length>0)}});
     $('#agList').innerHTML=`<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Initials</th><th>Type</th><th>City</th><th class="n">Billed</th></tr></thead><tbody>${rows.map(r=>`<tr style="cursor:default"><td><input type="checkbox" data-k="${r.key}" ${r.on?'checked':''} aria-label="Import ${esc(r.c.ref)}" style="width:22px;min-height:22px"></td><td>${fdate(r.c.date)}</td><td><b>${esc(r.c.ref)}</b>${r.dup?(r.fix.length?` <span class="pill grn">already logged · add ${r.fix.join(' and ')}</span>`:' <span class="pill amb">already logged</span>'):''}</td><td>${esc(kindTag(r.c))}${r.c.code}${r.c.interp?' -93':''}</td><td>${esc(r.c.loc)}</td><td class="n">${money(calc(r.c).fee,1)}</td></tr>`).join('')}</tbody></table></div>`;
     sum()};
   const sum=()=>{const n=rows.filter(r=>r.on&&!r.dup).length,u=rows.filter(r=>r.on&&r.dup&&r.fix.length).length,d=rows.filter(r=>r.dup&&!(r.on&&r.fix.length)).length;$('#agSum').textContent=[n?`${n} to import`:'',u?`${u} to update`:'',d?`${d} already logged`:''].filter(Boolean).join(' · ')||'Nothing selected';$('#agGo').disabled=!(n+u)};
   $('#agf').addEventListener('change',e=>{if(e.target.name==='aco')return build();const k=e.target.dataset.k;if(k!=null){rows[+k].on=e.target.checked;sum()}});
   build();$$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
   $('#agGo').onclick=()=>{const add=rows.filter(r=>r.on&&!r.dup).map(r=>r.c),upd=rows.filter(r=>r.on&&r.dup&&r.fix.length);if(!add.length&&!upd.length)return;const before=upd.map(r=>Object.assign({},st.cases.find(x=>x.id===r.ex.id)));
-    upd.forEach(r=>{const x=st.cases.find(y=>y.id===r.ex.id);if(!x)return;if(r.fix.includes('interpreter'))x.interp=true;if(r.fix.includes('city'))x.loc=r.c.loc;if(r.fix.includes('pages'))x.pages=r.c.pages;x.u=Date.now()});if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
+    upd.forEach(r=>{const x=st.cases.find(y=>y.id===r.ex.id);if(!x)return;if(r.fix.includes('interpreter'))x.interp=true;if(r.fix.includes('city'))x.loc=r.c.loc;if(r.fix.includes('pages'))x.pages=r.c.pages;if(r.fix.includes('no-show')){x.code='ML200';x.interp=false;x.status='billed';x.notes=[x.notes,'No-show'].filter(Boolean).join('; ')}x.u=Date.now()});if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
     const ids=add.map(c=>c.id);st.cases.push(...add);save();closeSheet();route();toast([add.length?`Imported ${add.length} case${add.length===1?'':'s'}`:'',upd.length?`updated ${upd.length}`:''].filter(Boolean).join(', ')+'.',()=>{st.cases=st.cases.filter(c=>!ids.includes(c.id));ids.forEach(id=>tomb(id,'case'));before.forEach(b=>{const i=st.cases.findIndex(y=>y.id===b.id);if(i>=0)st.cases[i]=Object.assign(b,{u:Date.now()})});save();route()})};
 }
 
@@ -839,12 +838,17 @@ function dedupeCases(){const rank=c=>(c.status==='paid'?40:c.status==='billed'?2
     let ch=false;['loc','sent'].forEach(k=>{if(!twin[k]&&c[k]){twin[k]=c[k];ch=true}});if(!(+twin.pages)&&+c.pages&&twin.status!=='paid'){twin.pages=c.pages;ch=true}
     if(ch)twin.u=Date.now();gone.push(c.id)});
   if(!gone.length)return 0;st.cases=st.cases.filter(c=>!gone.includes(c.id));gone.forEach(id=>tomb(id,'duplicate'));return gone.length}
+/* Supplemental requests used to live on their own tab; they are now ML203 cases. */
+function foldSupps(){const open=(st.supps||[]).filter(x=>!x.s);if(!open.length)return 0;let n=0;
+  open.forEach(x=>{if(x.status!=='billed'){st.cases.push({id:uid(),u:Date.now(),kind:x.kind||'QME',spec:x.spec||'std',interp:false,date:x.req||TODAY,ref:x.ref||'',code:'ML203',co:x.co||st.set.cos[0].id,loc:'',pages:x.pages||'',hours:'',depo:'held',notice:'',amt:'',adj:'',status:x.status==='served'?'billed':'report',notes:['Supplemental request',x.notes].filter(Boolean).join('; ')});n++}
+    tomb(x.id,'supp')});st.supps=st.supps.filter(x=>x.s);return n}
 function absorb(j){
   const dels=(j.deleted||[]).concat(st.deleted||[]),gone={};dels.forEach(d=>gone[d.id]=1);
   st.cases=mergeRecs(j.cases||[],st.cases.filter(c=>!c.s),gone);st.supps=mergeRecs(j.supps||[],st.supps.filter(x=>!x.s),gone);if(j.exps)st.exps=mergeRecs(j.exps,st.exps||[],gone);else st.exps=(st.exps||[]).filter(x=>!gone[x.id]);
   st.cases.forEach(c=>migrate(c,1));st.supps.forEach(x=>migrateSupp(x,1));
   const ids={};st.deleted=dels.filter(d=>d&&d.id&&!ids[d.id]&&(ids[d.id]=1));
   if(j.set&&(+j.set.u||0)>=(+st.set.u||0))st.set=migrateSet(Object.assign(DEF(),j.set));st.sample=false;
+  if(foldSupps())G.dirty=(G.dirty||0)+1;
   const dn=dedupeCases();if(dn){G.dirty=(G.dirty||0)+1;setTimeout(()=>toast(`Merged ${dn} visit${dn>1?'s that were':' that was'} logged twice.`),400)}
   try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
   if($('#ov').hidden)render(curView())}
@@ -958,7 +962,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261216215721';
+const APP_VERSION='20261216220546';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}
@@ -973,7 +977,7 @@ function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplem
 window.__mll={dedupeCases,stTotCheck,audit,calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
-{const dn=dedupeCases();if(dn){save();setTimeout(()=>toast(`Merged ${dn} visit${dn>1?'s that were':' that was'} logged twice.`),600)}}
+{const fs=foldSupps(),dn=dedupeCases();if(fs||dn){save();route()}if(fs)setTimeout(()=>toast(`Moved ${fs} supplemental request${fs>1?'s':''} into Cases.`),300);if(dn){setTimeout(()=>toast(`Merged ${dn} visit${dn>1?'s that were':' that was'} logged twice.`),600)}}
 gUI();
 /* Google's pass lasts an hour. When it has run out, opening the tracker quietly fetches a new one (a quick hop to Google and back). */
 let noSilent=false;try{noSilent=!!sessionStorage.getItem('mll-nosilent')}catch(e){}

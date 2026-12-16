@@ -408,7 +408,7 @@ function overview(){
   const MIXL=Object.assign({},CODES,{OTHER:'Outside the schedule'});
   $('#mix').innerHTML=(Object.keys(MIXL).filter(c=>by[c]).map(c=>`<div class="row"><div class="lab"><span><span class="code">${c==='OTHER'?'Other':c}</span> <span class="mute">${MIXL[c]} · ${by[c].n}</span></span><span class="num">${money(by[c].fee)}</span></div><div class="bar"><i style="width:${by[c].fee/mx*100}%"></i></div></div>`).join('')||'<p class="empty">No cases in this period.</p>')+(Object.keys(bk).length?`<p class="mute" style="font-size:14px;margin:6px 0 0;border-top:1px solid var(--line);padding-top:10px">By case type: ${Object.keys(KINDS).filter(k=>bk[k]).map(k=>`${k==='OTHER'?'Other':k} ${bk[k].n} (${money(bk[k].fee)})`).join(' · ')}</p>`:'');
   const due=st.cases.filter(c=>c.status==='report'&&c.code!=='ML204'&&c.code!=='ML200').map(c=>({c,d:dayDiff(TODAY,addDays(c.date,30))})).sort((x,y)=>x.d-y.d);
-  $('#due').innerHTML=due.slice(0,6).map(({c,d})=>`<li><span><b>${esc(c.ref)}</b><br><span class="mute" style="font-size:14px">${c.code} · seen ${fdate(c.date)}</span></span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pill ${d<0?'red':d<=7?'amb':''}">${d<0?-d+' days late':d===0?'Due today':d+' days left'}</span><button class="btn sm" type="button" data-sent="${esc(c.id)}">Submitted</button></span></li>`).join('')||'<li class="empty">No reports waiting. Nice.</li>';
+  $('#due').innerHTML=due.slice(0,6).map(({c,d})=>`<li><span><b>${esc(c.ref)}</b><br><span class="mute" style="font-size:14px">${c.code} · seen ${fdate(c.date)}</span></span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pill ${d<0?'red':d<=7?'amb':''}">${d<0?-d+' days late':d===0?'Due today':d+' days left'}</span><button class="btn sm" type="button" data-sent="${esc(c.id)}">Submitted</button><button class="btn sm" type="button" data-noshow="${esc(c.id)}">No-show</button></span></li>`).join('')||'<li class="empty">No reports waiting. Nice.</li>';
   $('#waiting').innerHTML=pend.sort((x,y)=>x.req<y.req?-1:1).slice(0,6).map(s=>{const d=dayDiff(s.req,TODAY);return `<li><span><b>${esc(s.ref)}</b><br><span class="mute" style="font-size:14px">${SST.find(x=>x[0]===s.status)[1]} · ${esc(coOf(s.co).name)}</span></span><span class="pill ${d>30?'red':d>14?'amb':''}">${d} days</span></li>`}).join('')||'<li class="empty">No open requests.</li>';
   const bc={};cur.forEach(c=>{const o=bc[c.co]=bc[c.co]||{fee:0,take:0,n:0};const k=calc(c);o.fee+=k.fee;o.take+=k.take;o.n++});
   $('#bycos').innerHTML=st.set.cos.filter(c=>bc[c.id]).map(c=>{const o=bc[c.id];return `<div class="row"><div class="lab"><span>${esc(c.name)} <span class="mute">· ${c.pct}% to you</span></span><span class="num">${money(o.take)}</span></div><div class="bar" style="background:var(--co)"><i style="width:${o.fee?o.take/o.fee*100:0}%;background:var(--take)"></i></div><div class="mute" style="font-size:13px;margin-top:4px">${o.n} case${o.n===1?'':'s'} · ${money(o.fee)} billed</div></div>`}).join('')||'<p class="empty">No cases in this period.</p>';
@@ -427,7 +427,11 @@ function exForm(x){const isNew=!x;x=x||{id:uid(),date:TODAY,label:'',amount:'',c
     Object.assign(o,{label:f.get('label').trim(),date:f.get('date'),amount:+(+f.get('amount')||0).toFixed(2),co:f.get('co'),notes:f.get('notes').trim(),u:Date.now()});save();closeSheet();route();toast(isNew?'Charge added.':'Charge saved.')};
   if(!isNew)$('#exDel').onclick=()=>{const i=st.exps.findIndex(y=>y.id===x.id),old=st.exps[i];st.exps.splice(i,1);tomb(old.id,'charge');save();closeSheet();route();toast('Charge deleted.',()=>{st.exps.push(Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})}}
 $('#exAdd').onclick=()=>exForm();
-$('#due').addEventListener('click',e=>{const b=e.target.closest('[data-sent]');if(!b)return;const c=st.cases.find(x=>x.id===b.dataset.sent);if(!c)return;
+function markNoShow(c){const old=JSON.stringify(c),pg=+c.pages||0;c.code='ML200';c.interp=false;c.status='billed';c.sent=TODAY;c.pages='';
+  c.notes=[c.notes,'No-show',pg>200?`${pg} pages of records received: if you write a record review report within 30 days, add the pages back to bill ${money((pg-200)*3,1)} more`:''].filter(Boolean).join('; ');c.u=Date.now();save();route();
+  toast(`${c.ref} marked as a no-show: billed as ML200 missed appointment, ${money(calc(c).fee,1)}.`,()=>{const o=JSON.parse(old);Object.keys(c).forEach(k=>delete c[k]);Object.assign(c,o,{u:Date.now()});save();route()})}
+$('#due').addEventListener('click',e=>{const n=e.target.closest('[data-noshow]');if(n){const c=st.cases.find(x=>x.id===n.dataset.noshow);if(c)markNoShow(c);return}
+  const b=e.target.closest('[data-sent]');if(!b)return;const c=st.cases.find(x=>x.id===b.dataset.sent);if(!c)return;
   c.status='billed';c.sent=TODAY;c.u=Date.now();save();route();toast(`${c.ref}'s report marked submitted today.`,()=>{c.status='report';delete c.sent;c.u=Date.now();save();route()})});
 $('#askList').addEventListener('click',e=>{const li=e.target.closest('[data-id]');if(li)openCase(st.cases.find(c=>c.id===li.dataset.id))});
 $('#askAll').addEventListener('click',()=>{setTimeout(()=>{$('#fs').value='look';cases()},0)});
@@ -510,6 +514,7 @@ function openCase(c){
     <label class="fl">Other adjustment ($) <span class="hint">Use a minus sign for a reduction</span><input id="f-adj" type="number" step="0.01" inputmode="decimal" value="${esc(c.adj)}"></label>
     <div class="fl">Status<div class="chips">${Object.entries(STATUS).map(([k,l])=>chip('status',k,l,c.status===k)).join('')}</div></div>
     <label class="fl">Notes<textarea id="f-notes" rows="2">${esc(c.notes)}</textarea></label>
+    ${isNew||c.code==='ML200'||c.kind==='OTHER'?'':'<button type="button" class="btn sm" id="noshow" style="justify-self:start">Applicant didn’t show: bill as a missed appointment (ML200)</button>'}
     ${isNew?'':'<button type="button" class="btn sm" id="del" style="color:var(--flag);justify-self:start">Delete this case</button>'}
   </form>
   ${(a=>!a||isNew?'':a.items.length?`<div class="fl">Check<ul class="chkList">${a.items.map(i=>`<li>${esc(i.t)}</li>`).join('')}</ul></div>`:a.open?'':`<p style="margin:0;color:var(--take);font-weight:700">✓ Matches the fee schedule and the statement${c.st&&c.st.stmt?' ('+esc(c.st.stmt)+')':''}.</p>`)(audit(c))}
@@ -525,6 +530,7 @@ function openCase(c){
     if(x.status==='billed'&&c.status!=='billed'&&!x.sent)x.sent=TODAY;if(x.status==='report')delete x.sent;
     x.u=Date.now();const i=st.cases.findIndex(y=>y.id===x.id);if(i<0)st.cases.push(x);else st.cases[i]=x;save();closeSheet();route();toast(isNew?`Saved. ${money(calc(x).take,1)} take-home.`:'Changes saved.')};
   $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
+  if($('#noshow'))$('#noshow').onclick=()=>{const t=st.cases.find(y=>y.id===c.id);if(!t)return;closeSheet();markNoShow(t)};
   const d=$('#del');if(d)d.onclick=()=>{const i=st.cases.findIndex(y=>y.id===c.id),old=st.cases[i];st.cases.splice(i,1);tomb(old.id,'case');save();closeSheet();route();toast('Case deleted.',()=>{st.cases.splice(i,0,Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})};
 }
 $('#newCase').onclick=()=>openCase();$('#newCase2').onclick=()=>openCase();
@@ -927,7 +933,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261216215118';
+const APP_VERSION='20261216215257';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

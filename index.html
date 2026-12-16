@@ -68,6 +68,7 @@ button,select,input,textarea{font:inherit;color:inherit}
   </div>
 </header>
 
+<div id="monthNudge" hidden style="background:color-mix(in srgb,var(--take) 10%,var(--bg));border-bottom:1px solid var(--line)"><div class="wrap" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:10px"><p style="margin:0;font-size:15px;flex:1 1 280px" id="nudgeTxt"></p><a class="btn" href="#cases" style="text-decoration:none;color:inherit">Go to Cases</a><button class="btn" type="button" id="nudgeX">Not now</button></div></div>
 <div id="gBanner" hidden style="background:var(--panel);border-bottom:1px solid var(--line)"><div class="wrap" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:10px"><p style="margin:0;font-size:15px;flex:1 1 280px">Your cases are saved only in this browser. Sign in with Google to keep them safe in your own Google Drive and see them on your phone too.</p><button class="btn gbtn" data-gsign><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button></div></div>
 <div id="sampleNote" hidden style="background:var(--panel);border-bottom:1px solid var(--line)"><p class="wrap mute" style="font-size:14px;margin:0 auto;padding-block:8px">These are sample cases so you can see how it works. Clear them under Settings when you're ready to enter your own.</p></div>
 
@@ -227,6 +228,9 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
       <div class="stack2"><button class="btn gbtn" data-gsign id="g-in"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button><a class="btn" id="g-open" target="_blank" rel="noopener" hidden style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">Open my Google Sheet</a><button class="btn" id="g-now" hidden>Sync now</button><button class="btn" id="g-out" hidden>Sign out on this device</button></div>
       <p class="mute" style="margin:12px 0 0;font-size:14px">Your cases go to a sheet called "MedLegal Tracker" in your own Google Drive. Only you can see it. MedLegal Tracker can open only the sheet it made, not the rest of your Drive. <a href="privacy.html">Privacy</a></p>
       <details id="oldSync" style="margin-top:10px;font-size:15px"><summary style="cursor:pointer">Used a sync code before? Bring those cases in</summary><div class="stack2" style="margin-top:10px;align-items:end"><label class="fl" style="flex:1 1 220px">Old sync code<input id="y-key" type="password" autocomplete="off" spellcheck="false"></label><button class="btn" id="y-go">Bring in my cases</button></div></details>
+      <h2 style="margin-top:28px">Monthly reminder</h2>
+      <p style="margin:0 0 12px;font-size:15px">In the first week of each month, the tracker shows a reminder to import last month's statements until you do. You can also put a repeating reminder in your own calendar (the 3rd of each month, 9 am).</p>
+      <div class="stack2"><button class="btn" type="button" id="icsBtn">Add monthly reminder to my calendar</button></div>
       <h2 style="margin-top:28px">Your data</h2>
       <p class="mute" style="margin:0 0 14px;font-size:15px">Use initials and case numbers rather than full applicant names. A backup file is a good idea before big changes.</p>
       <div class="stack2">
@@ -389,7 +393,12 @@ function inPeriod(p){const t=pd(TODAY),y=t.getFullYear(),m=t.getMonth();
 const between=(a,b)=>st.cases.filter(c=>c.date>=a&&c.date<=b);
 function tot(list){return list.reduce((o,c)=>{const k=calc(c);o.fee+=k.fee;o.take+=k.take;o.co+=k.co;o.n+=c.code==='ML204'?0:1;o.pages+=+c.pages||0;return o},{fee:0,take:0,co:0,n:0,pages:0})}
 function chg(a,b){if(!b)return '';const p=(a-b)/b*100;return (p>=0?'▲ ':'▼ ')+Math.abs(p).toFixed(0)+'% vs before'}
-function overview(){
+/* Early each month, nudge until last month's statements are in. A statement counts once any case says it was paid on it. */
+function monthNudge(){const el=$('#monthNudge');if(!el)return;const d=pd(TODAY),day=d.getDate(),pm=new Date(d.getFullYear(),d.getMonth()-1,1),lab=MONL[pm.getMonth()]+' '+pm.getFullYear();
+  const done=st.cases.some(c=>(c.st&&c.st.stmt===lab)||new RegExp('paid on '+lab+' statement').test(c.notes||''));let snooze='';try{snooze=localStorage.getItem('mll-nudge')||''}catch(e){}
+  el.hidden=!(day<=10&&!done&&snooze!==lab&&!st.sample);if(!el.hidden)$('#nudgeTxt').textContent=`It's a new month: when ${lab} statements arrive from your management companies, drop them on the Cases page. The tracker records the payments and checks every bill.`;
+  $('#nudgeX').onclick=()=>{try{localStorage.setItem('mll-nudge',lab)}catch(e){}el.hidden=true}}
+function overview(){monthNudge();
   $('#period').innerHTML=PER.map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${k===period}">${l}</button>`).join('');
   const [a,b,pa,pb]=inPeriod(period),cur=between(a,b),prev=between(pa,pb),T=tot(cur),P=tot(prev);
   const lbl={month:MONL[pd(TODAY).getMonth()],last:MONL[pd(a).getMonth()],ytd:pd(TODAY).getFullYear()+' so far',12:'Last 12 months'}[period];
@@ -427,6 +436,9 @@ function exForm(x){const isNew=!x;x=x||{id:uid(),date:TODAY,label:'',amount:'',c
     Object.assign(o,{label:f.get('label').trim(),date:f.get('date'),amount:+(+f.get('amount')||0).toFixed(2),co:f.get('co'),notes:f.get('notes').trim(),u:Date.now()});save();closeSheet();route();toast(isNew?'Charge added.':'Charge saved.')};
   if(!isNew)$('#exDel').onclick=()=>{const i=st.exps.findIndex(y=>y.id===x.id),old=st.exps[i];st.exps.splice(i,1);tomb(old.id,'charge');save();closeSheet();route();toast('Charge deleted.',()=>{st.exps.push(Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})}}
 $('#exAdd').onclick=()=>exForm();
+$('#icsBtn').onclick=()=>{const d=pd(TODAY),y=d.getFullYear(),m=d.getMonth()+(d.getDate()>=3?1:0),start=new Date(y,m,3),p=n=>String(n).padStart(2,'0'),ds=`${start.getFullYear()}${p(start.getMonth()+1)}03`;
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MedLegal Tracker//EN','BEGIN:VEVENT','UID:mll-monthly-'+Date.now()+'@medlegalledger.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',`DTSTART:${ds}T090000`,`DTEND:${ds}T091500`,'RRULE:FREQ=MONTHLY;BYMONTHDAY=3','SUMMARY:Import last month\'s statements into MedLegal Tracker','DESCRIPTION:Open https://medlegalledger.com and drop your MD Panel and other statements on the Cases page.','URL:https://medlegalledger.com/#cases','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Import statements','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='MedLegal Tracker monthly reminder.ics';document.body.appendChild(a);a.click();a.remove();toast('Calendar file downloaded. Open it to add the monthly reminder.')};
 function markNoShow(c){const old=JSON.stringify(c),pg=+c.pages||0;c.code='ML200';c.interp=false;c.status='billed';c.sent=TODAY;c.pages='';
   c.notes=[c.notes,'No-show',pg>200?`${pg} pages of records received: if you write a record review report within 30 days, add the pages back to bill ${money((pg-200)*3,1)} more`:''].filter(Boolean).join('; ');c.u=Date.now();save();route();
   toast(`${c.ref} marked as a no-show: billed as ML200 missed appointment, ${money(calc(c).fee,1)}.`,()=>{const o=JSON.parse(old);Object.keys(c).forEach(k=>delete c[k]);Object.assign(c,o,{u:Date.now()});save();route()})}
@@ -803,7 +815,10 @@ function openStatement(name,S){
     plan.filter(p=>p.dup&&!p.match.st).forEach(p=>{stFacts(p.match,p.r,S);p.match.u=now});
     const exAdded=addStmtCharges(S,co);
     save();closeSheet();route();
-    toast(`Statement imported: ${plan.filter(p=>p.match&&!p.dup).length} marked paid, ${added.length} added`+(plan.some(p=>p.dup)?`, ${plan.filter(p=>p.dup).length} already imported`:'')+(exAdded.length?`, ${exAdded.length} other charge${exAdded.length>1?'s':''} logged.`:'.'),()=>{st.cases=JSON.parse(before).cases.map(c=>Object.assign(c,{u:Date.now()}));added.forEach(id=>tomb(id,'case'));st.exps=st.exps.filter(x=>!exAdded.includes(x.id));exAdded.forEach(id=>tomb(id,'charge'));save();route()})};
+    /* Check what was just recorded: totals against the statement, and each case against the fee schedule. */
+    const touched=st.cases.filter(c=>added.includes(c.id)||plan.some(p=>p.match&&p.match.id===c.id)),flag=touched.filter(needsLook),totBad=/don't add up/.test(stTotCheck(S));
+    const verdict=totBad?' ⚠ The bills don’t add up to the statement’s totals; a line may not have been read.':flag.length?` ⚠ ${flag.length} need${flag.length===1?'s':''} attention (${flag.slice(0,4).map(c=>c.ref).join(', ')}${flag.length>4?'…':''}). See “Worth asking about” on Overview.`:` ✓ All ${touched.length} check out against the fee schedule and the statement.`;
+    toast(`Statement imported: ${plan.filter(p=>p.match&&!p.dup).length} marked paid, ${added.length} added`+(plan.some(p=>p.dup)?`, ${plan.filter(p=>p.dup).length} already imported`:'')+(exAdded.length?`, ${exAdded.length} other charge${exAdded.length>1?'s':''} logged.`:'.')+verdict,()=>{st.cases=JSON.parse(before).cases.map(c=>Object.assign(c,{u:Date.now()}));added.forEach(id=>tomb(id,'case'));st.exps=st.exps.filter(x=>!exAdded.includes(x.id));exAdded.forEach(id=>tomb(id,'charge'));save();route()})};
 }
 
 {let dc=0;const hasFiles=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files');
@@ -815,12 +830,22 @@ addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dc=0;$('#d
 /* ---------- Sync with Google ---------- */
 const mergeRecs=(a,b,gone)=>{const o={};a.concat(b).forEach(r=>{if(r&&r.id&&!gone[r.id]&&(!o[r.id]||(+r.u||0)>(+o[r.id].u||0)))o[r.id]=r});return Object.values(o)};
 function prepOut(){st.cases.forEach(c=>{const k=calc(c);c._fee=+k.fee.toFixed(2);c._take=+k.take.toFixed(2);c._co=coOf(c.co).name});st.supps.forEach(x=>x._co=coOf(x.co).name)}
+/* The same visit can arrive twice (for example, logged on two devices before they were synced). Keep the most complete copy. */
+function dedupeCases(){const rank=c=>(c.status==='paid'?40:c.status==='billed'?20:10)+(billOf(c)?5:0)+(c.st?3:0)+(c.loc?1:0);
+  const out=[],gone=[];st.cases.slice().sort((a,b)=>rank(b)-rank(a)||((+b.u||0)-(+a.u||0))).forEach(c=>{
+    if(c.s||c.kind==='OTHER'){out.push(c);return}
+    const twin=out.find(d=>!d.s&&d.kind!=='OTHER'&&d.date===c.date&&(d.co||'')===(c.co||'')&&sameApp(d.ref,c.ref)&&((d.code==='ML204')===(c.code==='ML204'))&&(d.code===c.code||d.status!=='paid'||c.status!=='paid')&&!(billOf(d)&&billOf(c)&&billOf(d)!==billOf(c))&&!(d.status==='paid'&&c.status==='paid'&&d.code===c.code&&!billOf(d)&&!billOf(c)&&Math.abs(calc(d).fee-calc(c).fee)>.01));
+    if(!twin){out.push(c);return}
+    let ch=false;['loc','sent'].forEach(k=>{if(!twin[k]&&c[k]){twin[k]=c[k];ch=true}});if(!(+twin.pages)&&+c.pages&&twin.status!=='paid'){twin.pages=c.pages;ch=true}
+    if(ch)twin.u=Date.now();gone.push(c.id)});
+  if(!gone.length)return 0;st.cases=st.cases.filter(c=>!gone.includes(c.id));gone.forEach(id=>tomb(id,'duplicate'));return gone.length}
 function absorb(j){
   const dels=(j.deleted||[]).concat(st.deleted||[]),gone={};dels.forEach(d=>gone[d.id]=1);
   st.cases=mergeRecs(j.cases||[],st.cases.filter(c=>!c.s),gone);st.supps=mergeRecs(j.supps||[],st.supps.filter(x=>!x.s),gone);if(j.exps)st.exps=mergeRecs(j.exps,st.exps||[],gone);else st.exps=(st.exps||[]).filter(x=>!gone[x.id]);
   st.cases.forEach(c=>migrate(c,1));st.supps.forEach(x=>migrateSupp(x,1));
   const ids={};st.deleted=dels.filter(d=>d&&d.id&&!ids[d.id]&&(ids[d.id]=1));
   if(j.set&&(+j.set.u||0)>=(+st.set.u||0))st.set=migrateSet(Object.assign(DEF(),j.set));st.sample=false;
+  const dn=dedupeCases();if(dn){G.dirty=(G.dirty||0)+1;setTimeout(()=>toast(`Merged ${dn} visit${dn>1?'s that were':' that was'} logged twice.`),400)}
   try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
   if($('#ov').hidden)render(curView())}
 
@@ -933,7 +958,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261216215257';
+const APP_VERSION='20261216215721';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}
@@ -943,11 +968,12 @@ addEventListener('focus',()=>{if(G.on&&tokOK()&&Date.now()-G.last>30000)gSync();
 const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
 
 /* ---------- shared ---------- */
-let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const u=$('#toastUndo');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?7000:3500)}
+let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const u=$('#toastUndo');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,Math.max(undo?7000:3500,msg.length*70))}
 function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplementals();if(v==='overview')overview();if(v==='cases')cases();if(v==='setup')setup()}
-window.__mll={stTotCheck,audit,calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
+window.__mll={dedupeCases,stTotCheck,audit,calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
+{const dn=dedupeCases();if(dn){save();setTimeout(()=>toast(`Merged ${dn} visit${dn>1?'s that were':' that was'} logged twice.`),600)}}
 gUI();
 /* Google's pass lasts an hour. When it has run out, opening the tracker quietly fetches a new one (a quick hop to Google and back). */
 let noSilent=false;try{noSilent=!!sessionStorage.getItem('mll-nosilent')}catch(e){}

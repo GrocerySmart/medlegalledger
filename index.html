@@ -484,7 +484,7 @@ $('#tbl tbody').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.tar
 /* ---------- case sheet ---------- */
 let lastFocus=null;
 function openSheet(html){lastFocus=document.activeElement;$('#sheet').innerHTML=html;$('#ov').hidden=false;document.body.style.overflow='hidden';setTimeout(()=>{const f=$('#sheet [autofocus]')||$('#sheet input');f&&f.focus()},30)}
-function closeSheet(){$('#ov').hidden=true;document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus();if(impQ.length)setTimeout(runImp,250)}
+function closeSheet(){$('#ov').hidden=true;document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus();if(impQ.length)setTimeout(runImp,250);else setTimeout(quietReload,800)}
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)closeSheet()});
 const chip=(name,val,label,on)=>`<label><input type="radio" name="${name}" value="${esc(val)}" ${on?'checked':''}><span>${esc(label)}</span></label>`;
@@ -919,6 +919,13 @@ $('#g-now').onclick=()=>gSync(true);
 $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your old sync code first.');return}SY.key=k;SY.api=SY.api||(window.MLL_CONFIG&&MLL_CONFIG.api)||'';SY.last=0;saveSY();
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
+/* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
+const APP_VERSION='20261216214116';
+let newer=false;
+function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
+function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}
+setTimeout(checkVersion,3000);setInterval(checkVersion,15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVersion()});
 addEventListener('focus',()=>{if(G.on&&tokOK()&&Date.now()-G.last>30000)gSync();else if(!G.on&&SY.key&&Date.now()-SY.last>30000)legacySync()});
 const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
 

@@ -126,6 +126,11 @@ svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke
       <div class="panel"><h2>Supplementals waiting</h2><ul class="list" id="waiting"></ul></div>
       <div class="panel"><h2>By company</h2><div class="rows" id="bycos"></div></div>
     </div>
+    <div class="panel" style="margin-top:20px" id="askPanel">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2>Worth asking about</h2><a class="btn" href="#cases" id="askAll" style="text-decoration:none;color:inherit">See them on Cases</a></div>
+      <p class="mute" style="margin:0 0 12px;font-size:15px">Every case is checked against the fee schedule and its statement: billed right, paid in full, your share right, fees as usual, nothing billed twice, nothing unpaid for over 90 days.</p>
+      <ul class="list" id="askList"></ul>
+    </div>
     <div class="panel" style="margin-top:20px">
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2 id="exTitle">Other fees and charges</h2><button class="btn" id="exAdd">+ Add a charge</button></div>
       <p class="mute" style="margin:0 0 12px;font-size:15px">Costs that aren't tied to one case, like the DWC reappointment fee, board renewals or courses. Charges taken off an MD Panel statement are added for you.</p>
@@ -146,6 +151,8 @@ th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:10px
 td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 td.n,th.n{text-align:right}
 tbody tr{cursor:pointer}tbody tr:hover td{background:var(--panel)}
+#chkSum{display:grid;gap:8px;margin:0 0 14px}#chkSum>div{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:15px}#chkSum .warn{background:color-mix(in srgb,var(--amb,#b7791f) 12%,var(--panel));border-color:color-mix(in srgb,var(--amb,#b7791f) 40%,var(--line))}#chkSum .ok{color:var(--take)}#chkSum .btn{margin-left:auto}
+.chkList{margin:0;padding:10px 14px;border-radius:10px;border:1px solid var(--line);font-size:15px;display:grid;gap:6px}.chkList li{margin-left:18px}
 tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 .code{font-weight:700}
 .over{color:var(--flag);font-weight:700}
@@ -160,7 +167,8 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
     <select id="fco" aria-label="Company"></select>
     <select id="fs" aria-label="Status"></select>
   </div>
-  <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>Date</th><th>Applicant / case</th><th>Type</th><th>Company</th><th class="n">Pages</th><th class="n">Billed</th><th class="n">Take-home</th><th>Status</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <div class="chk" id="chkSum" hidden></div>
+  <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>Date</th><th>Applicant / case</th><th>Type</th><th>Company</th><th class="n">Pages</th><th class="n">Billed</th><th class="n">Take-home</th><th>Status</th><th>Check</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
   <p class="mute" style="font-size:14px;margin:12px 0 0">Tip: drag your MD Panel agenda and statement PDFs (several at once is fine) anywhere on this page to import them.</p>
   <p class="empty" id="noCases" hidden style="margin:24px 0">No cases match. Clear the search or filters, or add a case.</p>
   <div style="height:40px"></div>
@@ -301,6 +309,25 @@ const KINDS={QME:'QME',AME:'AME',SIBTF:'SIBTF',OTHER:'Other / outside California
 const SPECS={std:'Standard: no specialty modifier (chiropractic, orthopedics and most specialties)',psych:'Psychiatry or psychology (-96, when the psych evaluation is the primary focus)',tox:'Toxicology (-97, when toxicology is the primary focus)',onc:'Oncology (-98, when oncology is the primary focus)'};
 const SPECSHORT={std:'Standard',psych:'Psych -96',tox:'Toxicology -97',onc:'Oncology -98'};
 const STATUS={report:'Report due',billed:'Billed',paid:'Paid'};
+/* Checks each case against the fee schedule and the company's statement: what should have been billed,
+   what the insurer paid, and what came to you after the company's share and fees. */
+const PAY_DAYS=90;
+function audit(c){
+  if(!c||c.s||c.kind==='OTHER')return null;
+  const CO=coOf(c.co),base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee,S=c.st||{},items=[];
+  if(c.status!=='paid'){const age=dayDiff(c.date,TODAY);
+    if(c.status==='billed'&&age>PAY_DAYS)items.push({t:`Not paid yet, ${age} days after the visit. Ask ${CO.name} where this bill stands.`,amt:calc(c).take,kind:'unpaid'});
+    return {items,base,open:true}}
+  const billed=S.billed!=null?+S.billed:base,coll=S.coll!=null?+S.coll:base+(+c.adj||0),pay=c.payable!==''&&c.payable!=null?+c.payable:null;
+  if(S.billed!=null&&Math.abs(billed-base)>.5)items.push({t:`${CO.name} billed ${money(billed,1)}, but the fee schedule gives ${money(base,1)} for ${c.code}${c.interp?' -93':''}${+c.pages?' with '+(+c.pages)+' pages':''}.`,amt:base-billed,kind:'billed'});
+  if(coll<billed-.5)items.push({t:`The insurer paid ${money(coll,1)} of the ${money(billed,1)} billed, ${money(billed-coll,1)} short.`,amt:billed-coll,kind:'short'});
+  const pct=(c.code==='ML204'||c.code==='ML205')&&CO.depoPct!=null&&CO.depoPct!==''?+CO.depoPct:+CO.pct,want=+(coll*pct/100).toFixed(2);
+  if(pay!=null&&Math.abs(pay-want)>1)items.push({t:`You were paid ${money(pay,1)}; your ${pct}% of the ${money(coll,1)} collected is ${money(want,1)}.`,amt:want-pay,kind:'split'});
+  if(c.ded!==''&&c.ded!=null&&+c.ded>(+CO.perBill||0)+.01)items.push({t:`${money(+c.ded,1)} was taken in fees on this bill; ${CO.name} usually takes ${money(+CO.perBill||0,1)}.`,amt:+c.ded-(+CO.perBill||0),kind:'fees'});
+  const fee=calc(c).fee,twin=c.code!=='ML204'&&st.cases.find(x=>x!==c&&x.status==='paid'&&x.code===c.code&&sameApp(x.ref,c.ref)&&Math.abs(dayDiff(x.date,c.date))<=90&&Math.abs(calc(x).fee-fee)<.01&&String(+x.pages||'')===String(+c.pages||''));
+  if(twin)items.push({t:`Same type, pages and amount as ${twin.ref}'s ${twin.code} on ${fdate(twin.date)}. Worth a glance to make sure it wasn't billed twice.`,amt:0,kind:'twin',soft:true});
+  return {items,base,billed,coll,pay,pct}}
+const needsLook=c=>{const a=audit(c);return !!(a&&a.items.length)};
 const SST=[['req','Requested'],['work','In progress'],['served','Served'],['billed','Billed']];
 const DEF=()=>({cos:[{id:'mdp',name:'MD Panel',pct:50,depoPct:70,perBill:9},{id:'scs',name:'Support Claim Services',pct:60,depoPct:60,perBill:0}],spec:'std',u:0});
 const MODS={interp:.1,ame:.35,psych:2,tox:1.5,onc:1.5};
@@ -373,6 +400,8 @@ function overview(){
   $('#kpis').innerHTML=k.map(x=>`<div class="kpi ${x[3]||''}"><span>${x[0]}</span><b>${x[1]}</b><em>${x[2]||'&nbsp;'}</em></div>`).join('');
   drawChart();
   $('#exTitle').textContent='Other fees and charges · '+lbl;
+  const asks=st.cases.map(c=>({c,a:audit(c)})).filter(x=>x.a&&x.a.items.length).sort((x,y)=>(y.a.items.some(i=>!i.soft)-x.a.items.some(i=>!i.soft))||(x.c.date<y.c.date?1:-1));
+  $('#askList').innerHTML=asks.slice(0,8).map(({c,a})=>`<li data-id="${esc(c.id)}" style="cursor:pointer"><span><b>${esc(c.ref)}</b> <span class="mute">· ${esc(c.code)} · ${fdate(c.date)} · ${esc(coOf(c.co).name)}</span><br><span style="font-size:15px">${esc(a.items.map(i=>i.t).join(' '))}</span></span>${a.items.some(i=>i.amt>0&&!i.soft)?`<b class="num">${money(a.items.filter(i=>!i.soft&&i.amt>0).reduce((t,i)=>t+i.amt,0),1)}</b>`:''}</li>`).join('')+(asks.length>8?`<li class="mute">and ${asks.length-8} more</li>`:'')||'<li class="empty">✓ Nothing to ask about. Every paid case matches the fee schedule and its statement.</li>';
   $('#exList').innerHTML=ex.map(x=>`<li><span><b>${esc(x.label)}</b><br><span class="mute" style="font-size:14px">${fdate(x.date)}${x.co?' · '+esc(coOf(x.co).name):' · paid directly'}${x.src==='statement'?' · from statement':''}</span></span><span style="display:flex;gap:10px;align-items:center"><b class="num">${money(x.amount,1)}</b><button class="btn" data-ex="${x.id}" style="padding:6px 12px">Edit</button></span></li>`).join('')+(ex.length?`<li><span><b>Total</b></span><b class="num">${money(exT,1)}</b></li>`:'')||'<li class="empty">No other fees or charges in this period.</li>';
   const by={},bk={};cur.forEach(c=>{const key=c.kind==='OTHER'?'OTHER':c.code,o=by[key]=by[key]||{n:0,fee:0},f=calc(c).fee;o.n++;o.fee+=f;const kk=c.kind||'QME',q=bk[kk]=bk[kk]||{n:0,fee:0};q.n++;q.fee+=f});
   const mx=Math.max(1,...Object.values(by).map(o=>o.fee));
@@ -398,6 +427,8 @@ function exForm(x){const isNew=!x;x=x||{id:uid(),date:TODAY,label:'',amount:'',c
     Object.assign(o,{label:f.get('label').trim(),date:f.get('date'),amount:+(+f.get('amount')||0).toFixed(2),co:f.get('co'),notes:f.get('notes').trim(),u:Date.now()});save();closeSheet();route();toast(isNew?'Charge added.':'Charge saved.')};
   if(!isNew)$('#exDel').onclick=()=>{const i=st.exps.findIndex(y=>y.id===x.id),old=st.exps[i];st.exps.splice(i,1);tomb(old.id,'charge');save();closeSheet();route();toast('Charge deleted.',()=>{st.exps.push(Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})}}
 $('#exAdd').onclick=()=>exForm();
+$('#askList').addEventListener('click',e=>{const li=e.target.closest('[data-id]');if(li)openCase(st.cases.find(c=>c.id===li.dataset.id))});
+$('#askAll').addEventListener('click',()=>{setTimeout(()=>{$('#fs').value='look';cases()},0)});
 $('#exList').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)exForm(st.exps.find(x=>x.id===b.dataset.ex))});
 /* Charges listed on a statement that aren't tied to a case (DWC fees, renewals) are logged once. */
 function stmtEnd(month){const m=(month||'').match(/(\w+)\s+(\d{4})/),i=m?MONL.findIndex(x=>x.toLowerCase()===m[1].toLowerCase()):-1;return i<0?TODAY:ymd(new Date(+m[2],i+1,0))}
@@ -424,18 +455,26 @@ const ro=new ResizeObserver(drawChart);ro.observe(chartSvg);
 
 /* ---------- cases ---------- */
 function opts(el,list,keep){const v=el.value;el.innerHTML=list.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join('');if(keep&&list.some(x=>x[0]===v))el.value=v}
+function chkCell(c){const a=audit(c);if(!a)return '';if(!a.items.length)return a.open?(c.status==='billed'?'<span class="mute" style="font-size:14px">Not paid yet</span>':''):'<span class="pill grn" title="Matches the fee schedule and the statement">✓ OK</span>';
+  const hard=a.items.filter(i=>!i.soft);return `<span class="pill ${hard.length?'amb':''}" title="${esc(a.items.map(i=>i.t).join('\n'))}">${hard.length?(a.items[0].kind==='unpaid'?'Unpaid':'Ask'):'Glance'}</span>`}
 function cases(){
   const ms=[...new Set(st.cases.map(c=>mkey(c.date)))].sort().reverse();
   opts($('#fm'),[['','All months'],...ms.map(k=>[k,mlab(k)])],1);
   opts($('#fc'),[['','All types'],...Object.entries(KINDS).map(([k,l])=>['k:'+k,l+' cases']),...Object.entries(CODES).map(([k,l])=>['c:'+k,k+' '+l])],1);
   opts($('#fco'),[['','All companies'],...st.set.cos.map(c=>[c.id,c.name])],1);
-  opts($('#fs'),[['','Any status'],...Object.entries(STATUS)],1);
+  opts($('#fs'),[['','Any status'],...Object.entries(STATUS),['look','Worth a look']],1);
   const q=$('#q').value.trim().toLowerCase(),fm=$('#fm').value,fc=$('#fc').value,fco=$('#fco').value,fs=$('#fs').value;
-  const list=st.cases.filter(c=>(!fm||mkey(c.date)===fm)&&(!fc||(fc.startsWith('k:')?(c.kind||'QME')===fc.slice(2):c.code===fc.slice(2)&&c.kind!=='OTHER'))&&(!fco||c.co===fco)&&(!fs||c.status===fs)&&(!q||[c.ref,c.loc,c.notes,c.code,c.kind].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1);
+  const list=st.cases.filter(c=>(!fm||mkey(c.date)===fm)&&(!fc||(fc.startsWith('k:')?(c.kind||'QME')===fc.slice(2):c.code===fc.slice(2)&&c.kind!=='OTHER'))&&(!fco||c.co===fco)&&(!fs||(fs==='look'?needsLook(c):c.status===fs))&&(!q||[c.ref,c.loc,c.notes,c.code,c.kind].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1);
   $('#tbl tbody').innerHTML=list.map(c=>{const k=calc(c),o=overPages(c),d=c.status==='report'?dayDiff(TODAY,addDays(c.date,30)):null;
-    return `<tr data-id="${esc(c.id)}" tabindex="0"><td class="n" style="text-align:left">${fdate(c.date)}</td><td><b>${esc(c.ref)}</b>${c.loc?` <span class="mute">· ${esc(c.loc)}</span>`:''}</td><td><span class="code">${c.kind==="OTHER"?"Other":esc(kindTag(c))+c.code}</span>${(c.spec&&c.spec!=="std"&&c.kind!=="OTHER")||c.interp?`<br><span class="mute" style="font-size:13px">${[c.spec&&c.spec!=="std"?SPECSHORT[c.spec]:"",c.interp?"-93":""].filter(Boolean).join(", ")}</span>`:""}</td><td>${esc(coOf(c.co).name)}</td><td class="n">${c.pages?(+c.pages).toLocaleString():''}${o?` <span class="over" title="${o} pages over the included amount">+${o}</span>`:''}</td><td class="n">${money(k.fee,1)}</td><td class="n" style="color:var(--take);font-weight:700">${money(k.take,1)}</td><td><span class="pill ${c.status==='paid'?'grn':c.status==='report'?(d<0?'red':d<=7?'amb':''):''}">${c.status==='report'?(d<0?'Report late':'Report due in '+d+'d'):STATUS[c.status]}</span></td></tr>`}).join('');
+    return `<tr data-id="${esc(c.id)}" tabindex="0"><td class="n" style="text-align:left">${fdate(c.date)}</td><td><b>${esc(c.ref)}</b>${c.loc?` <span class="mute">· ${esc(c.loc)}</span>`:''}</td><td><span class="code">${c.kind==="OTHER"?"Other":esc(kindTag(c))+c.code}</span>${(c.spec&&c.spec!=="std"&&c.kind!=="OTHER")||c.interp?`<br><span class="mute" style="font-size:13px">${[c.spec&&c.spec!=="std"?SPECSHORT[c.spec]:"",c.interp?"-93":""].filter(Boolean).join(", ")}</span>`:""}</td><td>${esc(coOf(c.co).name)}</td><td class="n">${c.pages?(+c.pages).toLocaleString():''}${o?` <span class="over" title="${o} pages over the included amount">+${o}</span>`:''}</td><td class="n">${money(k.fee,1)}</td><td class="n" style="color:var(--take);font-weight:700">${money(k.take,1)}</td><td><span class="pill ${c.status==='paid'?'grn':c.status==='report'?(d<0?'red':d<=7?'amb':''):''}">${c.status==='report'?(d<0?'Report late':'Report due in '+d+'d'):STATUS[c.status]}</span></td><td data-l="Check">${chkCell(c)}</td></tr>`}).join('');
   const T=tot(list);
-  $('#tbl tfoot').innerHTML=list.length?`<tr><td data-l="Total">${list.length} cases</td><td></td><td></td><td></td><td class="n" data-l="Pages">${T.pages.toLocaleString()}</td><td class="n" data-l="Billed">${money(T.fee,1)}</td><td class="n" data-l="Take-home" style="color:var(--take)">${money(T.take,1)}</td><td></td></tr>`:'';
+  $('#tbl tfoot').innerHTML=list.length?`<tr><td data-l="Total">${list.length} cases</td><td></td><td></td><td></td><td class="n" data-l="Pages">${T.pages.toLocaleString()}</td><td class="n" data-l="Billed">${money(T.fee,1)}</td><td class="n" data-l="Take-home" style="color:var(--take)">${money(T.take,1)}</td><td></td><td></td></tr>`:'';
+  const paid=list.filter(c=>c.status==='paid'&&c.kind!=='OTHER'&&!c.s),A=paid.map(audit),sm=k=>A.reduce((t,a)=>t+(+a[k]||0),0),look=list.filter(needsLook),money2=v=>money(v,1);
+  const atStake=look.reduce((t,c)=>t+audit(c).items.filter(i=>!i.soft&&i.amt>0).reduce((u,i)=>u+i.amt,0),0);
+  $('#chkSum').hidden=!paid.length&&!look.length;
+  $('#chkSum').innerHTML=`<div><b>Paid cases shown (${paid.length})</b><span>Fee schedule ${money2(sm('base'))}</span><span>Billed ${money2(sm('billed'))}</span><span>Insurers paid ${money2(sm('coll'))}</span><span>Paid to you ${money2(sm('pay'))}</span></div>`+
+    (look.length?`<div class="warn"><b>${look.length} case${look.length===1?'':'s'} worth a look</b>${atStake>0?`<span>about ${money2(atStake)} in question</span>`:''}<button class="btn sm" type="button" id="showLook">${fs==='look'?'Show all cases':'Show them'}</button></div>`:'<div class="ok"><b>✓ Everything shown checks out</b><span>against the fee schedule and each statement</span></div>');
+  const sl=$('#showLook');if(sl)sl.onclick=()=>{$('#fs').value=fs==='look'?'':'look';cases()};
   $('#noCases').hidden=!!list.length;
 }
 ['#q','#fm','#fc','#fco','#fs'].forEach(s=>$(s).addEventListener('input',cases));
@@ -471,6 +510,7 @@ function openCase(c){
     <label class="fl">Notes<textarea id="f-notes" rows="2">${esc(c.notes)}</textarea></label>
     ${isNew?'':'<button type="button" class="btn sm" id="del" style="color:var(--flag);justify-self:start">Delete this case</button>'}
   </form>
+  ${(a=>!a||isNew?'':a.items.length?`<div class="fl">Check<ul class="chkList">${a.items.map(i=>`<li>${esc(i.t)}</li>`).join('')}</ul></div>`:a.open?'':`<p style="margin:0;color:var(--take);font-weight:700">✓ Matches the fee schedule and the statement${c.st&&c.st.stmt?' ('+esc(c.st.stmt)+')':''}.</p>`)(audit(c))}
   <div class="calc"><div class="r"><span id="cN"></span><span class="num" id="cB"></span></div><div class="r"><span>Company share</span><span class="num" id="cC"></span></div><div class="r" id="cDrow"><span>Insurance charge</span><span class="num" id="cD"></span></div><div class="big"><span>You take home</span><b id="cT"></b></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="saveC">${isNew?'Save case':'Save changes'}</button></div></div>`);
   const read=()=>{const v=n=>(document.querySelector(`#cf [name=${n}]:checked`)||{}).value;return Object.assign({},c,{kind:v('kind')||'QME',spec:$('#f-spec').value,interp:$('#f-interp').checked,code:v('code'),co:v('co'),depo:v('depo')||'held',status:v('status'),date:$('#f-date').value||TODAY,loc:$('#f-loc').value.trim(),ref:$('#f-ref').value.trim(),pages:$('#f-pages').value,hours:$('#f-hours').value,notice:$('#f-notice').value,amt:$('#f-amt').value,adj:$('#f-adj').value,notes:$('#f-notes').value.trim()})};
   const upd=()=>{const x=read(),k=calc(x),oth=x.kind==='OTHER',dep=!oth&&x.code==='ML204',sr=!oth&&x.code==='ML205',ev=!oth&&['ML201','ML202','ML203'].includes(x.code);
@@ -684,11 +724,12 @@ function parseStatement(pages){
   const C=[['name',[/applicant|claimant/i]],['dos',[/date/i]],['bill',[/bill\s*#|bill\s*no|^bill$/i]],['type',[/^type/i]],['billed',[/^billed$/i]],['coll',[/collected/i,/billed|charge/i]],['pay',[/payable|paid to/i,/^due$/i]]].map(([k,res])=>{const h=pick(...res);return h?{k,c:h.c}:null}).filter((c,i,a)=>c&&a.findIndex(d=>d&&d.c===c.c)===i);
   const mm=txt.match(new RegExp('Month:?\\s*('+MONTHS+')\\s+(\\d{4})','i'))||(m=>m?[0,MONTHS.split('|')[+m[2]-1],m[1]]:null)(txt.match(/Statement Date:?\s*(\d{4})-(\d{2})-\d{2}/i)),per=num((txt.match(/\$\s*([\d.]+)\s*\/\s*Bill/i)||[])[1]),perFrom=(txt.match(/on or after\s+(\d{1,2}\/\d{1,2}\/\d{4})/i)||[])[1];
   const lines=[];items.filter(i=>i.s&&i.s!=='$'&&(i.pi>hdr.pi||(i.pi===hdr.pi&&i.top>hdr.top+3))).sort((a,b)=>a.pi-b.pi||a.top-b.top||a.x-b.x).forEach(i=>{const l=lines.find(l=>same(l[0],i));l?l.push(i):lines.push([i])});
-  const rows=[],deds=[];
+  const rows=[],deds=[];let tot=null;
   lines.forEach(l=>{const o={};l.forEach(i=>{const ctr=i.x+i.w/2;let best=null,d=1e9;C.forEach(c=>{const dd=Math.abs(c.c-ctr);if(dd<d){d=dd;best=c.k}});o[best]=(o[best]?o[best]+' ':'')+i.s});
     const line=l.map(i=>i.s).join(' ');
     const totalFees=/^\s*total\s+fees\b/i.test(line);
-    if(!totalFees&&(/^total\b/i.test((o.coll||'')+(o.type||''))||/^\s*total\b/i.test(line)||/\btotal\b/i.test(line)&&!o.dos))return;
+    if(!totalFees&&(/^total\b/i.test((o.coll||'')+(o.type||''))||/^\s*total\b/i.test(line)||/\btotal\b/i.test(line)&&!o.dos)){
+      if(!tot&&/^\s*total\b/i.test(line)&&!/other|amount\s+due|fees/i.test(line)&&rows.length)tot={billed:num(o.billed),coll:num(o.coll),pay:num(o.pay)};return}
     if(/\(\s*\$?\s*[\d,.]+\s*\)/.test(line)&&(totalFees||/malpractice|insurance|liability|deduct|fee|charge|advance|adjust/i.test(line)||!o.dos)){
       const label=line.replace(/\$?\s*\(\s*\$?\s*[\d,.]+\s*\)/g,'').replace(/\s+/g,' ').trim(),perCase=totalFees||/malpractice|insurance|liability|\/\s*bill/i.test(line);
       deds.push({label:totalFees?'Insurance and fees per bill':label,amount:Math.abs(num(line.match(/\(\s*\$?\s*[\d,.]+\s*\)/g).pop())),perCase});return}
@@ -697,7 +738,7 @@ function parseStatement(pages){
       rows.push({name:nm,dos:toDate(o.dos.match(/\d{1,2}\/\d{1,2}\/\d{2,4}/)[0]),bill:(o.bill||'').trim(),type:(o.type||'').trim(),billed:num(o.billed),coll:num(o.coll),pay:num(o.pay)})}
   });
   const dedTotal=deds.filter(d=>d.perCase).reduce((a,d)=>a+d.amount,0),other=deds.filter(d=>!d.perCase);
-  return {other,month:mm?mm[1]+' '+mm[2]:'',per,perFrom:perFrom?toDate(perFrom):'',rows,deds,dedTotal,isMdp:/mdpanel/i.test(txt)}}
+  return {tot,other,month:mm?mm[1]+' '+mm[2]:'',per,perFrom:perFrom?toDate(perFrom):'',rows,deds,dedTotal,isMdp:/mdpanel/i.test(txt)}}
 /* Newer MD Panel statements leave Type blank, so the code is worked out from the billed amount. */
 function guessFromBilled(b,date){if(!(b>0))return null;const S=sched(date),F=S.fees,m=S.mods||MODS,eq=(x,y)=>Math.abs(x-y)<.02;
   const opts=[['ML201',0],['ML201',1],['ML202',0],['ML202',1],['ML203',0],['ML200',0]].map(([code,i])=>({code,interp:!!i,base:F[code].fee*(1+(i?m.interp:0)),incl:F[code].incl}));
@@ -706,6 +747,7 @@ function guessFromBilled(b,date){if(!(b>0))return null;const S=sched(date),F=S.f
   for(const o of opts){const over=(b-o.base)/S.perPage;if(over>0&&Math.abs(over-Math.round(over))<.01)return {code:o.code,interp:o.interp,pages:o.incl+Math.round(over)}}
   return null}
 function statementCode(t){return /depo|testimon/i.test(t)?'ML204':/supp/i.test(t)?'ML203':/re-?eval|follow|re-?exam/i.test(t)?'ML202':/missed|fail|no.?show|cancel/i.test(t)?'ML200':'ML201'}
+const stFacts=(c,r,S)=>{c.st={billed:r.billed!=null?r.billed:r.coll,coll:r.coll,pay:r.pay,stmt:S.month||'',bill:r.bill||''}};
 const billOf=c=>c.bill||((/bill #(\S+)/.exec(c.notes||'')||[])[1]||'').replace(/[;,.]$/,'');
 function stPlan(S,co){const used=new Set();
   return S.rows.map(r=>{const ref=cleanRef(r.name),free=c=>!used.has(c.id),same=c=>c.date===r.dos&&sameApp(c.ref,ref);
@@ -715,14 +757,21 @@ function stPlan(S,co){const used=new Set();
     if(match)used.add(match.id);
     const dup=!!match&&match.status==='paid'&&(r.bill?billOf(match)===String(r.bill):/paid on .*statement/.test(match.notes||''))&&(r.pay==null||Math.abs((+match.payable||0)-r.pay)<.01);
     return {r,ref,match,dup}})}
+/* Adds up the bills read from a statement and compares them with the statement's own totals line. */
+function stTotCheck(S){const T=S.tot;if(!T)return '';const sum=k=>S.rows.reduce((t,r)=>t+(r[k]!=null?+r[k]:0),0),parts=[];
+  [['billed','Billed'],['coll','Collected'],['pay','Due to you']].forEach(([k,l])=>{if(T[k]!=null&&S.rows.some(r=>r[k]!=null)){const a=+sum(k).toFixed(2);parts.push({l,a,t:T[k],ok:Math.abs(a-T[k])<.02})}});
+  if(!parts.length)return '';const bad=parts.filter(p=>!p.ok);
+  return bad.length?`<p style="margin:8px 0 0;color:var(--flag);font-weight:700">These bills don't add up to the statement's totals (${bad.map(p=>`${p.l}: bills ${money(p.a,1)}, statement ${money(p.t,1)}`).join('; ')}). A line may not have been read. Send me this statement with names blacked out.</p>`
+    :`<p style="margin:8px 0 0;color:var(--take);font-weight:700">✓ These ${S.rows.length} bills add up to the statement's totals (${parts.map(p=>`${p.l.toLowerCase()} ${money(p.t,1)}`).join(', ')}).</p>`}
 function openStatement(name,S){
   {const co=(st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0]).id,pl=stPlan(S,co);
-   if(pl.length&&pl.every(p=>p.dup)){const ea=addStmtCharges(S,co);if(ea.length){save();route()}
-     return skipImp(`Already imported: all ${pl.length} bill${pl.length===1?'':'s'} in ${name} are already marked paid.`+(ea.length?` Logged ${ea.length} other charge${ea.length>1?'s':''} from it.`:' Nothing was changed.'))}}
+   if(pl.length&&pl.every(p=>p.dup)){const ea=addStmtCharges(S,co);let filled=0;pl.forEach(p=>{if(!p.match.st){stFacts(p.match,p.r,S);p.match.u=Date.now();filled++}});if(ea.length||filled){save();route()}
+     return skipImp(`Already imported: all ${pl.length} bill${pl.length===1?'':'s'} in ${name} are already marked paid.`+(ea.length?` Logged ${ea.length} other charge${ea.length>1?'s':''} from it.`:'')+(filled?` Added its billed and collected amounts to ${filled} case${filled>1?'s':''} for the Check column.`:'')+(ea.length||filled?'':' Nothing was changed.'))}}
   const mdp=st.set.cos.find(o=>/md\s*panel|mdp/i.test(o.name))||st.set.cos[0];
   const dedEach=S.rows.length?+(S.dedTotal/S.rows.length).toFixed(2):0;
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import payment statement</h2><button class="btn sm" type="button" data-close>Close</button></div>
   <p class="mute" style="margin:8px 0 0">${esc(name)}${S.month?' · '+esc(S.month):''} · ${S.rows.length} bill${S.rows.length===1?'':'s'}${S.dedTotal?` · ${money(S.dedTotal,1)} insurance and fees, split across the bills`:''}${(S.other||[]).length?` · also taken off and logged under Other fees and charges: ${esc(S.other.map(d=>d.label+' '+money(d.amount,1)).join('; '))}`:''}. Cases already logged are marked paid with the actual amounts; others are added as paid. Names become initials.</p>
+  ${stTotCheck(S)}
   <form id="stf" novalidate><div class="fl">Management company<div class="chips">${st.set.cos.map(o=>chip('sco',o.id,o.name,S.isMdp?o===mdp:o===st.set.cos[0])).join('')}</div></div><div id="stList"></div></form>
   <div class="calc"><div class="r"><span>Paid to you on this statement</span><span class="num" id="stPay"></span></div><div class="big"><span id="stSum"></span></div><div class="acts"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn pri" type="button" id="stGo">Import</button></div></div>`);
   let plan=[];
@@ -739,9 +788,10 @@ function openStatement(name,S){
       if(!c){const g=!r.type&&guessFromBilled(r.billed!=null?r.billed:r.coll,r.dos)||{};c={id:uid(),kind:/sibtf/i.test(r.type)?'SIBTF':/\bAME\b/.test(r.type)?'AME':'QME',spec:st.set.spec||'std',interp:!!g.interp,date:r.dos,ref:p.ref,code:g.code||statementCode(r.type),co,loc:'',pages:g.pages||'',hours:g.hours||'',depo:'held',notice:'',amt:'',adj:'',status:'paid',notes:''};st.cases.push(c);added.push(c.id)}
       if(p.match){if(c.date!==r.dos)c.date=r.dos;const bl=r.billed!=null?r.billed:r.coll;
         if(!r.type&&bl&&(c.spec||'std')==='std'&&c.kind!=='AME'&&c.kind!=='OTHER'&&Math.abs(calc(Object.assign({},c,{adj:0,payable:'',ded:''})).fee-bl)>.01){const g=guessFromBilled(bl,r.dos);
-          if(g){c.code=g.code;c.interp=g.interp;if(g.hours)c.hours=g.hours;if(g.pages)c.pages=g.pages}}}
+          if(g){c.code=g.code;c.interp=g.interp;if(g.hours)c.hours=g.hours;if(g.pages&&!(+c.pages))c.pages=g.pages}}}
       if(r.coll!=null){const base=calc(Object.assign({},c,{adj:0,payable:'',ded:''})).fee,d=+(r.coll-base).toFixed(2);c.adj=Math.abs(d)<.01?'':d}
-      if(r.pay!=null)c.payable=r.pay;c.ded=dedEach;c.status='paid';if(r.bill)c.bill=String(r.bill);c.co=c.co||co;c.notes=[c.notes&&!/paid on .* statement/.test(c.notes)?c.notes:'',note].filter(Boolean).join('; ');c.u=now});
+      if(r.pay!=null)c.payable=r.pay;c.ded=dedEach;c.status='paid';stFacts(c,r,S);if(r.bill)c.bill=String(r.bill);c.co=c.co||co;c.notes=[c.notes&&!/paid on .* statement/.test(c.notes)?c.notes:'',note].filter(Boolean).join('; ');c.u=now});
+    plan.filter(p=>p.dup&&!p.match.st).forEach(p=>{stFacts(p.match,p.r,S);p.match.u=now});
     const exAdded=addStmtCharges(S,co);
     save();closeSheet();route();
     toast(`Statement imported: ${plan.filter(p=>p.match&&!p.dup).length} marked paid, ${added.length} added`+(plan.some(p=>p.dup)?`, ${plan.filter(p=>p.dup).length} already imported`:'')+(exAdded.length?`, ${exAdded.length} other charge${exAdded.length>1?'s':''} logged.`:'.'),()=>{st.cases=JSON.parse(before).cases.map(c=>Object.assign(c,{u:Date.now()}));added.forEach(id=>tomb(id,'case'));st.exps=st.exps.filter(x=>!exAdded.includes(x.id));exAdded.forEach(id=>tomb(id,'charge'));save();route()})};
@@ -875,7 +925,7 @@ const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):
 /* ---------- shared ---------- */
 let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const u=$('#toastUndo');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?7000:3500)}
 function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplementals();if(v==='overview')overview();if(v==='cases')cases();if(v==='setup')setup()}
-window.__mll={calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
+window.__mll={stTotCheck,audit,calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
 gUI();

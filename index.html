@@ -308,15 +308,15 @@ const CODES={ML201:'Comprehensive',ML202:'Follow-up',ML203:'Supplemental',ML204:
 const KINDS={QME:'QME',AME:'AME',SIBTF:'SIBTF',OTHER:'Other / outside California'};
 const SPECS={std:'Standard: no specialty modifier (chiropractic, orthopedics and most specialties)',psych:'Psychiatry or psychology (-96, when the psych evaluation is the primary focus)',tox:'Toxicology (-97, when toxicology is the primary focus)',onc:'Oncology (-98, when oncology is the primary focus)'};
 const SPECSHORT={std:'Standard',psych:'Psych -96',tox:'Toxicology -97',onc:'Oncology -98'};
-const STATUS={report:'Report due',billed:'Billed',paid:'Paid'};
+const STATUS={report:'Report due',billed:'Report submitted',paid:'Paid'};
 /* Checks each case against the fee schedule and the company's statement: what should have been billed,
    what the insurer paid, and what came to you after the company's share and fees. */
 const PAY_DAYS=90;
 function audit(c){
   if(!c||c.s||c.kind==='OTHER')return null;
   const CO=coOf(c.co),base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee,S=c.st||{},items=[];
-  if(c.status!=='paid'){const age=dayDiff(c.date,TODAY);
-    if(c.status==='billed'&&age>PAY_DAYS)items.push({t:`Not paid yet, ${age} days after the visit. Ask ${CO.name} where this bill stands.`,amt:calc(c).take,kind:'unpaid'});
+  if(c.status!=='paid'){const age=dayDiff(c.date,TODAY),sAge=c.sent?dayDiff(c.sent,TODAY):null;
+    if(c.status==='billed'&&(sAge!=null?sAge>75:age>PAY_DAYS))items.push({t:sAge!=null?`Not paid yet, ${sAge} days after you submitted the report. Ask ${CO.name} where this bill stands.`:`Not paid yet, ${age} days after the visit. Ask ${CO.name} where this bill stands.`,amt:calc(c).take,kind:'unpaid'});
     return {items,base,open:true}}
   const billed=S.billed!=null?+S.billed:base,coll=S.coll!=null?+S.coll:base+(+c.adj||0),pay=c.payable!==''&&c.payable!=null?+c.payable:null;
   if(S.billed!=null&&Math.abs(billed-base)>.5)items.push({t:`${CO.name} billed ${money(billed,1)}, but the fee schedule gives ${money(base,1)} for ${c.code}${c.interp?' -93':''}${+c.pages?' with '+(+c.pages)+' pages':''}.`,amt:base-billed,kind:'billed'});
@@ -408,7 +408,7 @@ function overview(){
   const MIXL=Object.assign({},CODES,{OTHER:'Outside the schedule'});
   $('#mix').innerHTML=(Object.keys(MIXL).filter(c=>by[c]).map(c=>`<div class="row"><div class="lab"><span><span class="code">${c==='OTHER'?'Other':c}</span> <span class="mute">${MIXL[c]} · ${by[c].n}</span></span><span class="num">${money(by[c].fee)}</span></div><div class="bar"><i style="width:${by[c].fee/mx*100}%"></i></div></div>`).join('')||'<p class="empty">No cases in this period.</p>')+(Object.keys(bk).length?`<p class="mute" style="font-size:14px;margin:6px 0 0;border-top:1px solid var(--line);padding-top:10px">By case type: ${Object.keys(KINDS).filter(k=>bk[k]).map(k=>`${k==='OTHER'?'Other':k} ${bk[k].n} (${money(bk[k].fee)})`).join(' · ')}</p>`:'');
   const due=st.cases.filter(c=>c.status==='report'&&c.code!=='ML204'&&c.code!=='ML200').map(c=>({c,d:dayDiff(TODAY,addDays(c.date,30))})).sort((x,y)=>x.d-y.d);
-  $('#due').innerHTML=due.slice(0,6).map(({c,d})=>`<li><span><b>${esc(c.ref)}</b><br><span class="mute" style="font-size:14px">${c.code} · seen ${fdate(c.date)}</span></span><span class="pill ${d<0?'red':d<=7?'amb':''}">${d<0?-d+' days late':d===0?'Due today':d+' days left'}</span></li>`).join('')||'<li class="empty">No reports waiting. Nice.</li>';
+  $('#due').innerHTML=due.slice(0,6).map(({c,d})=>`<li><span><b>${esc(c.ref)}</b><br><span class="mute" style="font-size:14px">${c.code} · seen ${fdate(c.date)}</span></span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pill ${d<0?'red':d<=7?'amb':''}">${d<0?-d+' days late':d===0?'Due today':d+' days left'}</span><button class="btn sm" type="button" data-sent="${esc(c.id)}">Submitted</button></span></li>`).join('')||'<li class="empty">No reports waiting. Nice.</li>';
   $('#waiting').innerHTML=pend.sort((x,y)=>x.req<y.req?-1:1).slice(0,6).map(s=>{const d=dayDiff(s.req,TODAY);return `<li><span><b>${esc(s.ref)}</b><br><span class="mute" style="font-size:14px">${SST.find(x=>x[0]===s.status)[1]} · ${esc(coOf(s.co).name)}</span></span><span class="pill ${d>30?'red':d>14?'amb':''}">${d} days</span></li>`}).join('')||'<li class="empty">No open requests.</li>';
   const bc={};cur.forEach(c=>{const o=bc[c.co]=bc[c.co]||{fee:0,take:0,n:0};const k=calc(c);o.fee+=k.fee;o.take+=k.take;o.n++});
   $('#bycos').innerHTML=st.set.cos.filter(c=>bc[c.id]).map(c=>{const o=bc[c.id];return `<div class="row"><div class="lab"><span>${esc(c.name)} <span class="mute">· ${c.pct}% to you</span></span><span class="num">${money(o.take)}</span></div><div class="bar" style="background:var(--co)"><i style="width:${o.fee?o.take/o.fee*100:0}%;background:var(--take)"></i></div><div class="mute" style="font-size:13px;margin-top:4px">${o.n} case${o.n===1?'':'s'} · ${money(o.fee)} billed</div></div>`}).join('')||'<p class="empty">No cases in this period.</p>';
@@ -427,6 +427,8 @@ function exForm(x){const isNew=!x;x=x||{id:uid(),date:TODAY,label:'',amount:'',c
     Object.assign(o,{label:f.get('label').trim(),date:f.get('date'),amount:+(+f.get('amount')||0).toFixed(2),co:f.get('co'),notes:f.get('notes').trim(),u:Date.now()});save();closeSheet();route();toast(isNew?'Charge added.':'Charge saved.')};
   if(!isNew)$('#exDel').onclick=()=>{const i=st.exps.findIndex(y=>y.id===x.id),old=st.exps[i];st.exps.splice(i,1);tomb(old.id,'charge');save();closeSheet();route();toast('Charge deleted.',()=>{st.exps.push(Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})}}
 $('#exAdd').onclick=()=>exForm();
+$('#due').addEventListener('click',e=>{const b=e.target.closest('[data-sent]');if(!b)return;const c=st.cases.find(x=>x.id===b.dataset.sent);if(!c)return;
+  c.status='billed';c.sent=TODAY;c.u=Date.now();save();route();toast(`${c.ref}'s report marked submitted today.`,()=>{c.status='report';delete c.sent;c.u=Date.now();save();route()})});
 $('#askList').addEventListener('click',e=>{const li=e.target.closest('[data-id]');if(li)openCase(st.cases.find(c=>c.id===li.dataset.id))});
 $('#askAll').addEventListener('click',()=>{setTimeout(()=>{$('#fs').value='look';cases()},0)});
 $('#exList').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)exForm(st.exps.find(x=>x.id===b.dataset.ex))});
@@ -466,7 +468,7 @@ function cases(){
   const q=$('#q').value.trim().toLowerCase(),fm=$('#fm').value,fc=$('#fc').value,fco=$('#fco').value,fs=$('#fs').value;
   const list=st.cases.filter(c=>(!fm||mkey(c.date)===fm)&&(!fc||(fc.startsWith('k:')?(c.kind||'QME')===fc.slice(2):c.code===fc.slice(2)&&c.kind!=='OTHER'))&&(!fco||c.co===fco)&&(!fs||(fs==='look'?needsLook(c):c.status===fs))&&(!q||[c.ref,c.loc,c.notes,c.code,c.kind].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1);
   $('#tbl tbody').innerHTML=list.map(c=>{const k=calc(c),o=overPages(c),d=c.status==='report'?dayDiff(TODAY,addDays(c.date,30)):null;
-    return `<tr data-id="${esc(c.id)}" tabindex="0"><td class="n" style="text-align:left">${fdate(c.date)}</td><td><b>${esc(c.ref)}</b>${c.loc?` <span class="mute">· ${esc(c.loc)}</span>`:''}</td><td><span class="code">${c.kind==="OTHER"?"Other":esc(kindTag(c))+c.code}</span>${(c.spec&&c.spec!=="std"&&c.kind!=="OTHER")||c.interp?`<br><span class="mute" style="font-size:13px">${[c.spec&&c.spec!=="std"?SPECSHORT[c.spec]:"",c.interp?"-93":""].filter(Boolean).join(", ")}</span>`:""}</td><td>${esc(coOf(c.co).name)}</td><td class="n">${c.pages?(+c.pages).toLocaleString():''}${o?` <span class="over" title="${o} pages over the included amount">+${o}</span>`:''}</td><td class="n">${money(k.fee,1)}</td><td class="n" style="color:var(--take);font-weight:700">${money(k.take,1)}</td><td><span class="pill ${c.status==='paid'?'grn':c.status==='report'?(d<0?'red':d<=7?'amb':''):''}">${c.status==='report'?(d<0?'Report late':'Report due in '+d+'d'):STATUS[c.status]}</span></td><td data-l="Check">${chkCell(c)}</td></tr>`}).join('');
+    return `<tr data-id="${esc(c.id)}" tabindex="0"><td class="n" style="text-align:left">${fdate(c.date)}</td><td><b>${esc(c.ref)}</b>${c.loc?` <span class="mute">· ${esc(c.loc)}</span>`:''}</td><td><span class="code">${c.kind==="OTHER"?"Other":esc(kindTag(c))+c.code}</span>${(c.spec&&c.spec!=="std"&&c.kind!=="OTHER")||c.interp?`<br><span class="mute" style="font-size:13px">${[c.spec&&c.spec!=="std"?SPECSHORT[c.spec]:"",c.interp?"-93":""].filter(Boolean).join(", ")}</span>`:""}</td><td>${esc(coOf(c.co).name)}</td><td class="n">${c.pages?(+c.pages).toLocaleString():''}${o?` <span class="over" title="${o} pages over the included amount">+${o}</span>`:''}</td><td class="n">${money(k.fee,1)}</td><td class="n" style="color:var(--take);font-weight:700">${money(k.take,1)}</td><td><span class="pill ${c.status==='paid'?'grn':c.status==='report'?(d<0?'red':d<=7?'amb':''):''}">${c.status==='report'?(d<0?'Report late':'Report due in '+d+'d'):c.status==='billed'&&c.sent?'Submitted '+fdate(c.sent).replace(/, \d{4}$/,''):STATUS[c.status]}</span></td><td data-l="Check">${chkCell(c)}</td></tr>`}).join('');
   const T=tot(list);
   $('#tbl tfoot').innerHTML=list.length?`<tr><td data-l="Total">${list.length} cases</td><td></td><td></td><td></td><td class="n" data-l="Pages">${T.pages.toLocaleString()}</td><td class="n" data-l="Billed">${money(T.fee,1)}</td><td class="n" data-l="Take-home" style="color:var(--take)">${money(T.take,1)}</td><td></td><td></td></tr>`:'';
   const paid=list.filter(c=>c.status==='paid'&&c.kind!=='OTHER'&&!c.s),A=paid.map(audit),sm=k=>A.reduce((t,a)=>t+(+a[k]||0),0),look=list.filter(needsLook),money2=v=>money(v,1);
@@ -520,6 +522,7 @@ function openCase(c){
     $('#cN').textContent=k.note;$('#cB').textContent=money(k.fee,1)+' billed';$('#cC').textContent=money(k.fee-k.gross,1)+(k.actual?' (from statement)':' ('+(100-k.pct)+'%)');$('#cD').textContent='−'+money(k.ded,1);$('#cDrow').hidden=!k.ded;$('#cT').textContent=money(k.take,1)};
   $('#cf').addEventListener('input',upd);$('#cf').addEventListener('change',upd);upd();
   $('#saveC').onclick=()=>{const x=read();x.ref=cleanRef(x.ref);if(!x.ref){$('#f-ref').focus();$('#f-ref').setAttribute('aria-invalid','true');toast('Add the applicant initials or a case number.');return}
+    if(x.status==='billed'&&c.status!=='billed'&&!x.sent)x.sent=TODAY;if(x.status==='report')delete x.sent;
     x.u=Date.now();const i=st.cases.findIndex(y=>y.id===x.id);if(i<0)st.cases.push(x);else st.cases[i]=x;save();closeSheet();route();toast(isNew?`Saved. ${money(calc(x).take,1)} take-home.`:'Changes saved.')};
   $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
   const d=$('#del');if(d)d.onclick=()=>{const i=st.cases.findIndex(y=>y.id===c.id),old=st.cases[i];st.cases.splice(i,1);tomb(old.id,'case');save();closeSheet();route();toast('Case deleted.',()=>{st.cases.splice(i,0,Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})};
@@ -924,7 +927,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261216214916';
+const APP_VERSION='20261216215118';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

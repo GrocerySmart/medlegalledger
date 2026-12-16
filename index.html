@@ -832,6 +832,8 @@ let G={on:false,email:'',sheet:'',tok:'',exp:0,last:0,err:'',need:false,dirty:0}
 try{Object.assign(G,JSON.parse(localStorage.getItem(GK)||'{}'))}catch(e){}
 const saveG=()=>{try{localStorage.setItem(GK,JSON.stringify(G))}catch(e){}};
 const tokOK=()=>G.tok&&Date.now()<G.exp;
+/* Inside a preview frame (such as the copy shown in Claude), Google sign-in can't run, so point people to the full site. */
+const EMBED=(()=>{try{return window.top!==window}catch(e){return true}})()&&location.hostname.indexOf('medlegalledger.com')<0;
 let gBusy=false,gAgain=false,gT=null;
 /* Sign-in goes to Google's own page and comes back here, so no pop-up window can be blocked. */
 function gRedirect(prompt){const k=Math.random().toString(36).slice(2)+Date.now().toString(36);
@@ -908,19 +910,21 @@ async function gSignOut(){
   st={set:DEF(),cases:[],supps:[],exps:[],deleted:[],sample:false};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
   render(curView());gUI();toast('Signed out. Your cases are safe in your Google Sheet and were removed from this browser.')}
 function gUI(){
-  const ban=$('#gBanner');if(ban){ban.hidden=!CID||(G.on&&!G.need);const p=ban.querySelector('p'),b=ban.querySelector('button');
+  const ban=$('#gBanner');if(ban&&EMBED){ban.hidden=false;ban.querySelector('p').textContent='This is a preview copy inside Claude. It keeps its own cases and can’t sign in to Google. Use medlegalledger.com for your real cases.';ban.querySelector('button').lastChild.textContent='Open MedLegal Tracker'}
+  else if(ban){ban.hidden=!CID||(G.on&&!G.need);const p=ban.querySelector('p'),b=ban.querySelector('button');
     if(G.on&&G.need){p.textContent='Google needs you to confirm it’s you before your cases can sync. Your changes are safe on this device until then.';b.lastChild.textContent='Continue with Google'}
     else{p.textContent='Your cases are saved only in this browser. Sign in with Google to keep them safe in your own Google Drive and see them on your phone too.';b.lastChild.textContent='Sign in with Google'}}
   const el=$('#syncState');if(!el)return;el.style.color=G.err?'var(--flag)':'';
+  if(EMBED){el.textContent='This preview inside Claude can’t sign in to Google. Open medlegalledger.com to sign in and see your synced cases.';$('#g-in').hidden=false;$('#g-in').lastChild.textContent='Open MedLegal Tracker';$('#g-out').hidden=$('#g-now').hidden=$('#g-open').hidden=true;return}
   el.textContent=!CID?'Google sign-in is being set up. Cases are saved in this browser for now.':!G.on?'Not signed in. Cases are saved in this browser only.':gBusy?'Signed in as '+G.email+'. Syncing now…':G.need?'Signed in as '+G.email+'. Click Sync now to confirm it’s you and catch up.':G.err?G.err:'Signed in as '+G.email+'. '+(G.last?'Last synced '+new Date(G.last).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'');
   $('#g-in').hidden=G.on;$('#g-out').hidden=$('#g-now').hidden=!G.on;const o=$('#g-open');o.hidden=!(G.on&&G.sheet);if(G.sheet)o.href='https://docs.google.com/spreadsheets/d/'+G.sheet+'/edit'}
-document.addEventListener('click',e=>{if(e.target.closest('[data-gsign]')){e.preventDefault();G.on&&G.need?gSync(true):gSignIn()}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-gsign]')){e.preventDefault();if(EMBED){window.open('https://medlegalledger.com/','_blank','noopener');return}G.on&&G.need?gSync(true):gSignIn()}});
 $('#g-now').onclick=()=>gSync(true);
 $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your old sync code first.');return}SY.key=k;SY.api=SY.api||(window.MLL_CONFIG&&MLL_CONFIG.api)||'';SY.last=0;saveSY();
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261216214116';
+const APP_VERSION='20261216214916';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}
@@ -939,6 +943,7 @@ gUI();
 /* Google's pass lasts an hour. When it has run out, opening the tracker quietly fetches a new one (a quick hop to Google and back). */
 let noSilent=false;try{noSilent=!!sessionStorage.getItem('mll-nosilent')}catch(e){}
 if(window.__oauth)gBack(window.__oauth);
+else if(EMBED){}
 else if(G.on){if(tokOK())gSync();else if(CID&&navigator.onLine!==false&&!noSilent)gRedirect('none');else{G.need=true;gUI()}}
 else if(SY.key)legacySync();
 }

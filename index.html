@@ -517,7 +517,7 @@ function openCase(c){
     <div class="fl">Company<div class="chips">${st.set.cos.map(o=>chip('co',o.id,o.name+' ('+o.pct+'%)',c.co===o.id)).join('')}</div></div>
     <div class="two"><label class="fl"><span id="dLab">Date seen</span><input id="f-date" type="date" value="${esc(c.date)}" required></label><label class="fl">Office or city<input id="f-loc" value="${esc(c.loc)}" placeholder="Fresno"></label></div>
     <label class="fl">Applicant initials and case number <span class="hint">Initials only: a full name is turned into initials when you save</span><input id="f-ref" value="${esc(c.ref)}" placeholder="J.R. ADJ12345678" autofocus autocomplete="off"></label>
-    <label class="fl" data-show="pages"><span id="pLab">Pages of records reviewed</span><input id="f-pages" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.pages)}" placeholder="0"></label>
+    <div class="fl" data-show="pages"><label for="f-pages" id="pLab">Pages of records reviewed</label><div style="display:flex;gap:8px;align-items:center"><input id="f-pages" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.pages)}" placeholder="0" style="flex:1"><button type="button" class="btn sm" id="pgBtn">Count from a file</button><input type="file" id="pgIn" accept=".pdf,application/pdf" multiple hidden></div><span id="pgNote" class="mute" style="font-size:14px">Pick (or drop here) the records PDFs or your record review; the count happens on this device.</span></div>
     <div data-show="depo" class="fl">Deposition<div class="chips">${chip('depo','held','Took place',c.depo!=='cancel')}${chip('depo','cancel','Cancelled',c.depo==='cancel')}</div></div>
     <label class="fl" data-show="hours"><span id="hLab">Hours, including preparation and travel</span> <span class="hint">Billed by the quarter hour</span><input id="f-hours" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(c.hours)}"></label>
     <label class="fl" data-show="notice">Days of notice before it was cancelled<input id="f-notice" type="number" min="0" step="1" inputmode="numeric" value="${esc(c.notice)}"></label>
@@ -541,6 +541,7 @@ function openCase(c){
     if(x.status==='billed'&&c.status!=='billed'&&!x.sent)x.sent=TODAY;if(x.status==='report')delete x.sent;
     x.u=Date.now();const i=st.cases.findIndex(y=>y.id===x.id);if(i<0)st.cases.push(x);else st.cases[i]=x;save();closeSheet();route();toast(isNew?`Saved. ${money(calc(x).take,1)} take-home.`:'Changes saved.')};
   $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
+  if($('#pgBtn')){$('#pgBtn').onclick=()=>$('#pgIn').click();$('#pgIn').onchange=e=>{countInto(e.target.files);e.target.value=''}}
   if($('#noshow'))$('#noshow').onclick=()=>{const t=st.cases.find(y=>y.id===c.id);if(!t)return;closeSheet();markNoShow(t)};
   const d=$('#del');if(d)d.onclick=()=>{const i=st.cases.findIndex(y=>y.id===c.id),old=st.cases[i];st.cases.splice(i,1);tomb(old.id,'case');save();closeSheet();route();toast('Case deleted.',()=>{st.cases.splice(i,0,Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})};
 }
@@ -679,6 +680,24 @@ function openImport(name,head,rows){
 /* ---------- agenda PDF import (read in the browser; the file never leaves the device) ---------- */
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.2.108/';let pdfjsP=null;
 function loadPdfjs(){return pdfjsP||(pdfjsP=import(PDFJS+'pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.mjs';return m}).catch(e=>{pdfjsP=null;throw e}))}
+/* Page counts for a case. A record review usually states its total, so that wins; otherwise each PDF's pages are counted.
+   Read only in this browser; nothing is uploaded. */
+async function pdfCount(file){const lib=await loadPdfjs(),doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,n=doc.numPages;
+  const want=(n<=80?[...Array(n).keys()].map(i=>i+1):[1,2,3,n-2,n-1,n]).filter((v,i,a)=>v>0&&a.indexOf(v)===i);let txt='';
+  for(const k of want){const tc=await (await doc.getPage(k)).getTextContent();txt+=' '+tc.items.map(i=>i.str).join(' ')}
+  try{doc.destroy()}catch(e){}return {pages:n,stated:statedPages(txt+' '+file.name.replace(/\.pdf$/i,''))}}
+function statedPages(t){t=t.replace(/\s+/g,' ');const num=v=>+String(v).replace(/,/g,''),hits=[];let m;
+  const a=/(\d{1,3}(?:,\d{3})+|\d{1,5})\s*(?:total\s+)?(?:pages?|pgs?)\b/gi;
+  while(m=a.exec(t)){const ctx=t.slice(Math.max(0,m.index-80),m.index+m[0].length+40);hits.push({v:num(m[1]),score:(/total/i.test(ctx)?3:0)+(/record|review|medical|deposition|report/i.test(ctx)?2:0)})}
+  const b=/(?:total|number of)\s+(?:number of\s+)?(?:pages?|records?)(?:\s+(?:of\s+)?(?:records?|pages?))?(?:\s+(?:reviewed|received))?\s*[:=\-–]?\s*(\d{1,3}(?:,\d{3})+|\d{1,5})/gi;
+  while(m=b.exec(t))hits.push({v:num(m[1]),score:6});
+  const ok=hits.filter(h=>h.v>0&&h.v<50000&&h.score>=2).sort((x,y)=>y.score-x.score||y.v-x.v);return ok.length?ok[0].v:null}
+async function countInto(files){const pdfs=[...files].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');const note=$('#pgNote'),inp=$('#f-pages');if(!inp)return;
+  if(!pdfs.length){note.textContent='Only PDF files can be counted.';return}note.textContent='Counting…';
+  try{const r=[];for(const f of pdfs)r.push(await pdfCount(f));const st8=r.filter(x=>x.stated),total=st8.length?Math.max(...st8.map(x=>x.stated)):r.reduce((t,x)=>t+x.pages,0);
+    inp.value=total;inp.dispatchEvent(new Event('input',{bubbles:true}));
+    note.textContent=st8.length?`Your review states ${total.toLocaleString()} pages. Check it matches, then save.`:`${pdfs.length>1?pdfs.length+' files, ':''}${total.toLocaleString()} pages in all. Check it, then save.`}
+  catch(e){note.textContent="Couldn't read that PDF. Type the number instead."}}
 async function pdfPages(file){const lib=await loadPdfjs(),doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,pages=[];
   for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();pages.push({items:tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str,x:i.transform[4],w:i.width||0,top:vp.height-i.transform[5]}))})}
   return pages}
@@ -821,10 +840,11 @@ function openStatement(name,S){
 }
 
 {let dc=0;const hasFiles=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files');
-addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();dc++;$('#drop').hidden=false});
+const caseOpen=()=>!!($('#f-pages')&&!$('#ov').hidden&&$('#f-pages').offsetParent);
+addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();dc++;$('#drop').textContent=caseOpen()?'Drop the records PDFs or your record review to count the pages':'Drop agendas, statements or spreadsheets to import them';$('#drop').hidden=false});
 addEventListener('dragover',e=>{if(hasFiles(e))e.preventDefault()});
 addEventListener('dragleave',e=>{if(!hasFiles(e))return;dc=Math.max(0,dc-1);if(!dc)$('#drop').hidden=true});
-addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dc=0;$('#drop').hidden=true;handleFiles(e.dataTransfer.files)});}
+addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dc=0;$('#drop').hidden=true;if(caseOpen())countInto(e.dataTransfer.files);else handleFiles(e.dataTransfer.files)});}
 
 /* ---------- Sync with Google ---------- */
 const mergeRecs=(a,b,gone)=>{const o={};a.concat(b).forEach(r=>{if(r&&r.id&&!gone[r.id]&&(!o[r.id]||(+r.u||0)>(+o[r.id].u||0)))o[r.id]=r});return Object.values(o)};
@@ -962,7 +982,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261216220546';
+const APP_VERSION='20261217033906';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}
@@ -974,7 +994,7 @@ const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):
 /* ---------- shared ---------- */
 let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const u=$('#toastUndo');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,Math.max(undo?7000:3500,msg.length*70))}
 function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplementals();if(v==='overview')overview();if(v==='cases')cases();if(v==='setup')setup()}
-window.__mll={dedupeCases,stTotCheck,audit,calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
+window.__mll={statedPages,dedupeCases,stTotCheck,audit,calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
 {const fs=foldSupps(),dn=dedupeCases();if(fs||dn){save();route()}if(fs)setTimeout(()=>toast(`Moved ${fs} supplemental request${fs>1?'s':''} into Cases.`),300);if(dn){setTimeout(()=>toast(`Merged ${dn} visit${dn>1?'s that were':' that was'} logged twice.`),600)}}

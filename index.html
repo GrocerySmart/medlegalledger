@@ -159,7 +159,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}.stack td:empty{display:none}tfoot td::before{content:attr(data-l)}.stack tfoot tr{border-top:2px solid var(--ink)}tfoot td{border-top:0}}
 </style>
 <section class="view" id="v-cases"><div class="wrap">
-  <div class="head"><h1>Cases</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn" style="display:inline-flex;align-items:center">Import agenda or spreadsheet<input type="file" id="imp" multiple accept=".pdf,.csv,.tsv,.txt,.xlsx,.xls,text/csv,application/pdf" hidden></label><button class="btn" id="csvBtn">Copy as spreadsheet rows</button><button class="btn pri" id="newCase2">+ New case</button></div></div>
+  <div class="head"><h1>Cases</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn" style="display:inline-flex;align-items:center">Import agenda or spreadsheet<input type="file" id="imp" multiple accept=".pdf,.csv,.tsv,.txt,.xlsx,.xls,text/csv,application/pdf" hidden></label><button class="btn" id="repBtn">Download a report</button><button class="btn" id="csvBtn">Copy as spreadsheet rows</button><button class="btn pri" id="newCase2">+ New case</button></div></div>
   <div class="filters">
     <input class="q" id="q" type="search" placeholder="Search applicant, case number, city, notes" aria-label="Search cases">
     <select id="fm" aria-label="Month"></select>
@@ -436,6 +436,7 @@ function exForm(x){const isNew=!x;x=x||{id:uid(),date:TODAY,label:'',amount:'',c
     Object.assign(o,{label:f.get('label').trim(),date:f.get('date'),amount:+(+f.get('amount')||0).toFixed(2),co:f.get('co'),notes:f.get('notes').trim(),u:Date.now()});save();closeSheet();route();toast(isNew?'Charge added.':'Charge saved.')};
   if(!isNew)$('#exDel').onclick=()=>{const i=st.exps.findIndex(y=>y.id===x.id),old=st.exps[i];st.exps.splice(i,1);tomb(old.id,'charge');save();closeSheet();route();toast('Charge deleted.',()=>{st.exps.push(Object.assign({},old,{id:uid(),u:Date.now()}));save();route()})}}
 $('#exAdd').onclick=()=>exForm();
+$('#repBtn').onclick=()=>openReport();
 $('#icsBtn').onclick=()=>{const d=pd(TODAY),y=d.getFullYear(),m=d.getMonth()+(d.getDate()>=3?1:0),start=new Date(y,m,3),p=n=>String(n).padStart(2,'0'),ds=`${start.getFullYear()}${p(start.getMonth()+1)}03`;
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MedLegal Tracker//EN','BEGIN:VEVENT','UID:mll-monthly-'+Date.now()+'@medlegalledger.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',`DTSTART:${ds}T090000`,`DTEND:${ds}T091500`,'RRULE:FREQ=MONTHLY;BYMONTHDAY=3','SUMMARY:Import last month\'s statements into MedLegal Tracker','DESCRIPTION:Open https://medlegalledger.com and drop your MD Panel and other statements on the Cases page.','URL:https://medlegalledger.com/#cases','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Import statements','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='MedLegal Tracker monthly reminder.ics';document.body.appendChild(a);a.click();a.remove();toast('Calendar file downloaded. Open it to add the monthly reminder.')};
@@ -716,6 +717,49 @@ function openScsOpen(name,rows){const H=rows[0].map(h=>String(h).trim().toLowerC
     plan.filter(p=>p.act==='billed').forEach(p=>{let c=p.c;if(!c){const t=scsType(p.o.type,'');c=newScsCase({ref:p.o.ref,date:p.o.date,code:t.code,kind:t.kind});st.cases.push(c)}
       c.st=Object.assign({},c.st,{billed:p.o.total,open:p.o.bal});setBilled(c,p.o.total);if(c.status==='report')c.status='billed';addNote(c,'on SCS open balance');c.u=Date.now();n++});
     return `SCS open balance: ${n} unpaid bill${n===1?'':'s'} recorded.`})}
+/* ---------- Reports: paid, still owed or not billed yet, for an accountant or a company's billing department ---------- */
+const REPKIND={paid:'Paid',owed:'Still owed (submitted, not paid)',notbilled:'Not billed yet (report due)'};
+const repKind=c=>c.status==='paid'?'paid':c.status==='billed'?'owed':'notbilled';
+function repRows(f){return st.cases.filter(c=>!c.s&&f.kinds.includes(repKind(c))&&(!f.co||c.co===f.co)&&(!f.from||c.date>=f.from)&&(!f.to||c.date<=f.to)).sort((a,b)=>a.date<b.date?-1:1).map(c=>{
+  const k=calc(c),a=audit(c)||{},S=c.st||{},kd=repKind(c),age=dayDiff(c.sent||c.date,TODAY);
+  return {'Visit date':c.date,'Applicant':c.ref,'Type':(c.kind&&c.kind!=='QME'&&c.kind!=='OTHER'?c.kind+' ':'')+(c.kind==='OTHER'?'Other':c.code)+(c.interp?' -93':''),'Company':coOf(c.co).name,'Status':kd==='paid'?'Paid':kd==='owed'?'Submitted, not paid':'Report due',
+    'Bill #':billOf(c)||'','Billed':+(S.billed!=null?S.billed:k.fee).toFixed(2),'Insurer paid':kd==='paid'?+(S.coll!=null?S.coll:k.fee).toFixed(2):'','Paid to you':kd==='paid'?+k.take.toFixed(2):'',
+    'Deductions':kd==='paid'&&+c.ded?+(+c.ded).toFixed(2):'','Still owed to you':kd==='owed'?+k.take.toFixed(2):'','Expected take-home':kd==='notbilled'?+k.take.toFixed(2):'',
+    'Days outstanding':kd==='owed'?age:'','Paid on':kd==='paid'?(S.stmt||((c.notes||'').match(/paid on ([A-Za-z]+ \d{4})/)||[])[1]||''):'','Check':a.items&&a.items.length?a.items.map(i=>i.t).join(' '):(kd==='paid'?'OK':''),'Notes':c.notes||''}})}
+function repTotals(rows){const s=k=>rows.reduce((t,r)=>t+(+r[k]||0),0);return {n:rows.length,billed:s('Billed'),coll:s('Insurer paid'),paid:s('Paid to you'),owed:s('Still owed to you'),exp:s('Expected take-home')}}
+function openReport(){const y=pd(TODAY).getFullYear(),fs=$('#fs').value,fco=$('#fco').value;
+  const pre=[['ytd',`${y} so far`,`${y}-01-01`,TODAY],['last',`${y-1}`,`${y-1}-01-01`,`${y-1}-12-31`],['all','All dates','',''],['custom','Pick dates','','']];
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Download a report</h2><button class="btn sm" type="button" data-close>Close</button></div>
+  <p class="mute" style="margin:8px 0 0">For your accountant, or a company's billing department. Applicants appear by initials only.</p>
+  <form id="rf" style="display:grid;gap:14px;margin-top:14px">
+    <div class="fl">Include<div class="chips">${Object.entries(REPKIND).map(([k,l])=>`<label class="chip"><input type="checkbox" name="kind" value="${k}" ${fs==='paid'?(k==='paid'?'checked':''):fs==='billed'?(k==='owed'?'checked':''):fs==='report'?(k==='notbilled'?'checked':''):'checked'}><span>${esc(l)}</span></label>`).join('')}</div></div>
+    <label class="fl">Company<select id="r-co"><option value="">All companies</option>${st.set.cos.map(c=>`<option value="${c.id}" ${fco===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <div class="fl">Visit dates<div class="chips">${pre.map(([k,l],i)=>`<label class="chip"><input type="radio" name="per" value="${k}" ${i===0?'checked':''}><span>${l}</span></label>`).join('')}</div>
+      <div id="r-dates" hidden style="display:flex;gap:10px;margin-top:8px"><input type="date" id="r-from" aria-label="From"><input type="date" id="r-to" aria-label="To" value="${TODAY}"></div></div>
+  </form>
+  <div class="calc"><div class="big"><span id="r-sum"></span></div><div class="acts"><button class="btn" type="button" id="r-pdf">PDF</button><button class="btn pri" type="button" id="r-xls">Excel</button></div></div>`);
+  $$('#sheet [data-close]').forEach(b=>b.onclick=closeSheet);
+  const get=()=>{const per=(document.querySelector('#rf [name=per]:checked')||{}).value,p=pre.find(x=>x[0]===per);$('#r-dates').hidden=per!=='custom';
+    return {kinds:[...document.querySelectorAll('#rf [name=kind]:checked')].map(i=>i.value),co:$('#r-co').value,from:per==='custom'?$('#r-from').value:p[2],to:per==='custom'?$('#r-to').value:p[3],perLabel:per==='custom'?`${$('#r-from').value?fdate($('#r-from').value):'start'} to ${$('#r-to').value?fdate($('#r-to').value):'today'}`:p[1]}};
+  const upd=()=>{const f=get(),r=repRows(f),T=repTotals(r);$('#r-sum').textContent=r.length?`${r.length} case${r.length===1?'':'s'}`+(T.paid?` · ${money(T.paid,1)} paid to you`:'')+(T.owed?` · ${money(T.owed,1)} still owed`:'')+(T.exp?` · ${money(T.exp,1)} not billed yet`:''):'No cases match';$('#r-xls').disabled=$('#r-pdf').disabled=!r.length};
+  $('#rf').addEventListener('change',upd);$('#rf').addEventListener('input',upd);upd();
+  const title=f=>`MedLegal Tracker report · ${f.kinds.map(k=>REPKIND[k].split(' (')[0]).join(', ')} · ${f.co?coOf(f.co).name:'All companies'} · ${f.perLabel}`;
+  const fname=(f,ext)=>`MedLegal Tracker ${f.kinds.map(k=>REPKIND[k].split(' (')[0]).join(' and ')} ${f.co?coOf(f.co).name+' ':''}${f.perLabel.replace(/[^A-Za-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()}.${ext}`;
+  $('#r-xls').onclick=()=>{const f=get(),rows=repRows(f),T=repTotals(rows);
+    if(window.top!==window){copy([Object.keys(rows[0]).join('\t'),...rows.map(r=>Object.values(r).join('\t'))].join('\n'),'Downloads are off in this preview, so the rows were copied instead.');return}
+    loadXLSX().then(X=>{const head=[[title(f)],[`Made ${fdate(TODAY)}. Applicants by initials only.`],[],['Cases',T.n,'','Billed',+T.billed.toFixed(2),'','Paid to you',+T.paid.toFixed(2),'','Still owed to you',+T.owed.toFixed(2),'','Not billed yet',+T.exp.toFixed(2)],[]];
+      const ws=X.utils.aoa_to_sheet(head);X.utils.sheet_add_json(ws,rows,{origin:-1});ws['!cols']=Object.keys(rows[0]).map(k=>({wch:k==='Check'||k==='Notes'?50:k==='Type'||k==='Company'||k==='Status'?18:13}));
+      const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Report');X.writeFile(wb,fname(f,'xlsx'));toast('Excel report downloaded.')}).catch(()=>toast("Couldn't make the Excel file. Check your connection and try again."))};
+  $('#r-pdf').onclick=()=>{const f=get(),rows=repRows(f),T=repTotals(rows),cols=['Visit date','Applicant','Type','Company','Status','Bill #','Billed','Insurer paid','Paid to you','Still owed to you','Days outstanding','Paid on','Check'].filter(k=>rows.some(r=>r[k]!==''&&r[k]!=null));
+    const cell=(k,v)=>v===''||v==null?'':['Billed','Insurer paid','Paid to you','Still owed to you','Expected take-home'].includes(k)?money(v,1):k==='Visit date'?fdate(v):esc(String(v));
+    const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(fname(f,'pdf').replace(/\.pdf$/,''))}</title><style>body{font:11px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
+      .tot{display:flex;gap:24px;flex-wrap:wrap;margin:10px 0 16px;font-size:12px}.tot b{display:block;font-size:15px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f2f4f6;font-weight:700}td.n,th.n{text-align:right;white-space:nowrap}
+      @page{size:landscape;margin:12mm}@media print{body{margin:0}}</style></head><body><h1>${esc(title(f))}</h1><p>Made ${fdate(TODAY)} from MedLegal Tracker. Applicants appear by initials only.</p>
+      <div class="tot"><span>Cases<b>${T.n}</b></span><span>Billed<b>${money(T.billed,1)}</b></span>${T.paid?`<span>Paid to you<b>${money(T.paid,1)}</b></span>`:''}${T.owed?`<span>Still owed to you<b>${money(T.owed,1)}</b></span>`:''}${T.exp?`<span>Not billed yet (expected)<b>${money(T.exp,1)}</b></span>`:''}</div>
+      <table><thead><tr>${cols.map(k=>`<th class="${['Billed','Insurer paid','Paid to you','Still owed to you','Days outstanding'].includes(k)?'n':''}">${k}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(k=>`<td class="${['Billed','Insurer paid','Paid to you','Still owed to you','Days outstanding'].includes(k)?'n':''}">${cell(k,r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`;
+    const w=window.open('','_blank');if(!w){toast('Your browser blocked the report window. Allow pop-ups for this site, then try again.');return}w.document.open();w.document.write(html);w.document.close();
+    toast('Report opened. Choose “Save as PDF” in the print window.')}}
 function prepFile(f){
   const table=rows=>{rows=rows.map(r=>r.map(v=>v instanceof Date?v:String(v??'').trim())).filter(r=>r.some(v=>v!==''));
     const hdr=r=>r.map(v=>String(v).trim().toLowerCase());
@@ -1071,7 +1115,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261218212619';
+const APP_VERSION='20261218213322';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}
@@ -1083,7 +1127,7 @@ const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):
 /* ---------- shared ---------- */
 let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const u=$('#toastUndo');u.hidden=!undo;u.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,Math.max(undo?7000:3500,msg.length*70))}
 function render(v){$('#sampleNote').hidden=!(st.sample&&st.cases.length);supplementals();if(v==='overview')overview();if(v==='cases')cases();if(v==='setup')setup()}
-window.__mll={statedPages,dedupeCases,stTotCheck,audit,calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
+window.__mll={repRows,statedPages,dedupeCases,stTotCheck,audit,calc,st:()=>st,DEF,sched,migrate,cleanRef,parseAgenda,parseStatement,pdfPages};
 route();
 fetch('fees.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&j.length&&j.every(x=>x.from&&x.fees&&x.fees.ML201)){FEES=j;render(curView())}}).catch(()=>{});
 {const fs=foldSupps(),dn=dedupeCases();if(fs||dn){save();route()}if(fs)setTimeout(()=>toast(`Moved ${fs} supplemental request${fs>1?'s':''} into Cases.`),300);if(dn){setTimeout(()=>toast(`Merged ${dn} visit${dn>1?'s that were':' that was'} logged twice.`),600)}}

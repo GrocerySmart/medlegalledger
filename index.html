@@ -674,7 +674,7 @@ $('#restore').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(
 $('#clearSample').onclick=()=>{const old={cases:st.cases,supps:st.supps};st.cases.forEach(c=>tomb(c.id,'case'));st.supps.forEach(x=>tomb(x.id,'supplemental'));st.cases=[];st.supps=[];st.sample=false;save();route();toast('All cases cleared.',()=>{const now=Date.now(),re=x=>Object.assign({},x,{id:uid(),u:now});st.cases=old.cases.map(re);st.supps=old.supps.map(re);save();route()})};
 
 /* ---------- import ---------- */
-const IMPF=[['date','Date seen',/date|dos|exam|appt|appointment|seen|visit/i],['ref','Applicant',/applicant|claimant|patient|injured|worker|name/i],['ref2','Case or claim number',/adj|case|claim|wcab|file|ref/i],['code','Type or billing code',/type|code|ml|eval|service|procedure/i],['co','Company',/company|vendor|panel|management|source/i],['loc','Office or city',/location|office|city|site|clinic/i],['pages','Pages',/page/i],['amt','Billed amount',/billed|amount|charge|fee|total|invoice/i],['status','Status',/status|paid|payment/i],['notes','Notes',/note|comment|memo/i]];
+const IMPF=[['date','Date seen',/date|dos|exam|appt|appointment|seen|visit/i],['ref','Applicant',/applicant|claimant|patient|injured|worker|name/i],['code','Type or billing code',/type|code|ml|eval|service|procedure/i],['co','Company',/company|vendor|panel|management|source/i],['loc','Office or city',/location|office|city|site|clinic/i],['pages','Pages',/page/i],['amt','Billed amount',/billed|amount|charge|fee|total|invoice/i],['status','Status',/status|paid|payment/i],['notes','Notes',/note|comment|memo/i]];
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>no(new Error('xlsx'));document.head.appendChild(sc)})}
 function parseCSV(t){const sep=(t.split(/\r?\n/)[0]||'').includes('\t')?'\t':',',rows=[];let r=[],f='',q=false;
   for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===sep){r.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=ch}
@@ -862,6 +862,8 @@ function prepFile(f){
     {const h=hdr(rows[0]||[]);if(isScsLedger(h))return {rank:3,open:()=>openScsLedger(f.name,rows)};if(h.includes('listing status')&&h.includes('exam date'))return {rank:0,open:()=>openScsListings(f.name,rows)};
      if((h.includes('total fee')&&h.includes('exam date')&&h.includes('claimant'))||(h.some(x=>/balance due$/.test(x))&&h.some(x=>/: dos$/.test(x))))return {rank:1,open:()=>openScsOpen(f.name,rows)}}
     const hi=rows.findIndex(r=>r.filter(v=>v!=='').length>=3);if(hi<0||rows.length<hi+2){toast(`Couldn't find a header row and cases in ${f.name}.`);return null}
+    {const h=hdr(rows[hi]),visit=h.some(x=>/exam|dos|date of service|service date|visit|appt|appointment|date seen/.test(x)),payish=h.some(x=>/posting date|payment|check (no|number|date|#)|deposit|paid date|remit/.test(x))||rows.slice(hi+1).filter(r=>r.some(v=>/^payment$/i.test(String(v).trim()))).length>=(rows.length-hi-1)/2;
+     if(payish&&!visit)return {rank:9,open:()=>skipImp(`${f.name} looks like a list of payments, not visits, and the tracker doesn't know this layout yet, so nothing was added. Use Help → Ask a question so it can be added.`)}}
     return {rank:1,open:()=>openImport(f.name,rows[hi].map((h,i)=>String(h)||'Column '+(i+1)),rows.slice(hi+1))}};
   if(/\.pdf$/i.test(f.name))return pdfPages(f).then(pages=>{const stmt=parseStatement(pages);
     if(stmt&&!stmt.month){const m=f.name.match(/(\d{4})-(\d{2})-\d{2}/);if(m)stmt.month=MONL[+m[2]-1]+' '+m[1]}
@@ -877,7 +879,9 @@ function skipImp(msg){toast(msg);if(impQ.length)setTimeout(runImp,2600)}
 function runImp(){const n=impQ.shift();if(n){if(location.hash!=='#cases')location.hash='cases';n.open()}}
 $('#imp').onchange=e=>{const fs=[...e.target.files];e.target.value='';handleFiles(fs)};
 function openImport(name,head,rows){
-  const used={},map={};IMPF.forEach(([k,,re])=>{const i=head.findIndex((h,j)=>!used[j]&&re.test(h));if(i>=0){map[k]=i;used[i]=1}});
+  const used={},map={},notVisit=/post|pay|paid|check|deposit|due|invoice|bill|creat|print|run/i;
+  {const i=[/exam|dos|date of service|service date|visit|appt|appointment|seen/i,/date/i].map(re=>head.findIndex(h=>re.test(h)&&!notVisit.test(h))).find(i=>i>=0);if(i>=0){map.date=i;used[i]=1}}
+  IMPF.forEach(([k,,re])=>{if(k==='date')return;const i=head.findIndex((h,j)=>!used[j]&&re.test(h)&&!(k==='ref'&&/\bno\.?$|number|#|id$/i.test(h)));if(i>=0){map[k]=i;used[i]=1}});
   const sel=k=>`<select data-map="${k}" aria-label="Column for ${k}"><option value="">Not in file</option>${head.map((h,i)=>`<option value="${i}" ${map[k]===i?'selected':''}>${esc(h)}</option>`).join('')}</select>`;
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">Import cases</h2><button class="btn sm" type="button" data-close>Close</button></div>
   <p class="mute" style="margin:8px 0 0">${esc(name)} · ${rows.length} rows. Match each item to a column in your file.</p>
@@ -893,7 +897,7 @@ function openImport(name,head,rows){
   const build=()=>{const m={};$$('#imf [data-map]').forEach(x=>m[x.dataset.map]=x.value===''?-1:+x.value);
     const g=(r,k)=>m[k]>=0?r[m[k]]:'',dco=($('#imf [name=dco]:checked')||{}).value,dcode=($('#imf [name=dcode]:checked')||{}).value,useAmt=$('#useAmt').checked;
     const seenList=st.cases.map(c=>({date:c.date,ref:c.ref}));let dup=0,bad=0;out=[];
-    rows.forEach(r=>{const date=toDate(g(r,'date'));const ref=cleanRef([g(r,'ref'),g(r,'ref2')].map(v=>String(v).trim()).filter(Boolean).join(' '));if(!date||!ref){bad++;return}
+    rows.forEach(r=>{const date=toDate(g(r,'date'));const ref=initials(String(g(r,'ref')).replace(/\S*\d\S*/g,' '));if(!date||!ref){bad++;return}
       const rawType=String(g(r,'code'))+' '+String(g(r,'notes')),code=toCode(g(r,'code'),dcode),amt=toNum(g(r,'amt')),kind=/sibtf|subsequent injur/i.test(rawType)?'SIBTF':/\bAME\b|agreed/i.test(rawType)?'AME':'QME';
       const c={id:uid(),u:Date.now(),kind,spec:st.set.spec||'std',interp:/interpret|-93/i.test(rawType),date,ref,code,co:toCo(g(r,'co'),dco),loc:String(g(r,'loc')),pages:toNum(g(r,'pages')),hours:'',depo:'held',notice:'',amt:'',adj:'',status:toStatus(g(r,'status'),date),notes:String(g(r,'notes'))};
       if(useAmt&&amt!=='')c.adj=+(amt-calc(c).fee).toFixed(2);
@@ -1210,7 +1214,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261221182048';
+const APP_VERSION='20261221205050';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

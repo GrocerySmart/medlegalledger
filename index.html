@@ -713,7 +713,7 @@ function findOpen(co,ref,type,until,date,amt,mode){const pool=st.cases.filter(c=
   const eq=(x,y)=>x!=null&&y!=null&&Math.abs(x-y)<.01,base=c=>calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee;
   const score=c=>mode==='billed'?(eq(base(c),amt)?0:2)+(c.st&&c.st.billed?1:0):(c.st&&eq(c.st.billed,amt)?0:eq(base(c),amt)?1:2);
   return L.sort((a,b)=>score(a)-score(b)||(mode==='billed'?(a.date<b.date?1:-1):(a.date<b.date?-1:1)))[0]}
-function planSheet(title,note,plan,go){const lab={add:['amb','Add'],update:['grn','Update'],remove:['red','Remove'],paid:['grn','Mark paid'],billed:['','Record bill'],skip:['','No change']};
+function planSheet(title,note,plan,go){const lab={add:['amb','Add'],update:['grn','Update'],remove:['red','Remove'],paid:['grn','Mark paid'],confirm:['grn','Already paid'],extra:['grn','Another payment'],billed:['','Record bill'],skip:['','No change']};
   const counts=Object.keys(lab).map(k=>[k,plan.filter(p=>p.act===k).length]).filter(x=>x[1]);
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">${esc(title)}</h2><button class="btn sm" type="button" data-close>Close</button></div>
   <p class="mute" style="margin:8px 0 0">${note}</p>
@@ -774,6 +774,44 @@ function openScsOpen(name,rows){const H=rows[0].map(h=>String(h).trim().toLowerC
     plan.filter(p=>p.act==='billed').forEach(p=>{let c=p.c;if(!c){const t=scsType(p.o.type,'');c=newScsCase({ref:p.o.ref,date:p.o.date,code:t.code,kind:t.kind});st.cases.push(c)}
       c.st=Object.assign({},c.st,{billed:p.o.total,open:p.o.bal});setBilled(c,p.o.total);if(c.status==='report')c.status='billed';addNote(c,'on SCS open balance');c.u=Date.now();n++});
     return `SCS open balance: ${n} unpaid bill${n===1?'':'s'} recorded.`})}
+/* 4. Payment ledger (Vendor Ledger Entries): each payment SCS actually sent you, with its date. */
+function isScsLedger(h){return h.includes('posting date')&&h.includes('original amount')&&(h.includes('claimant name')||h.includes('scs no.'))}
+function openScsLedger(name,rows){const H=rows[0].map(h=>String(h).trim().toLowerCase()),ix=n=>H.indexOf(n),co=scsCo(),pct=(+coOf(co).pct||60)/100,eq=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<.02;
+  const I={d:ix('posting date'),t:ix('document type'),doc:ix('document no.'),amt:ix('original amount'),nm:ix('claimant name'),cn:ix('claimant no.'),no:ix('scs no.')};
+  const pays=rows.slice(1).map(r=>({date:toYmd(r[I.d]),type:String(r[I.t]||''),doc:String(r[I.doc]||'').trim(),amt:num(r[I.amt]),nm:String(r[I.nm]||'').trim(),cn:I.cn>=0?String(r[I.cn]||'').trim():'',no:I.no>=0?String(r[I.no]||'').trim():''}))
+    .filter(x=>x.date&&x.amt>0&&(!x.type||/payment/i.test(x.type))).map(x=>Object.assign(x,{ref:initials(x.nm)})).sort((a,b)=>a.date<b.date?-1:1);
+  const plan=[],used=new Set(),take=c=>calc(Object.assign({},c,{payable:'',ded:''})).take;
+  /* Cases an earlier import made from this same file, with the claim number stuck to the initials. */
+  const nos=new Set(pays.flatMap(x=>[x.cn,x.no]).filter(v=>v&&v.length>=4));
+  st.cases.filter(c=>!c.s&&c.co===co&&/\s/.test(c.ref||'')&&nos.has(String(c.ref).split(/\s+/).slice(1).join(' '))).forEach(c=>{used.add(c);plan.push({ref:String(c.ref).split(/\s+/)[0],date:c.date,type:'',c,act:'remove',why:'added by mistake from this list on an earlier import'})});
+  const pool=()=>st.cases.filter(c=>!c.s&&c.co===co&&!used.has(c)&&!/\s/.test(c.ref||''));
+  pays.forEach(x=>{const what=`${money(x.amt,1)} paid ${fdate(x.date)}`;
+    if(!x.ref){const pm=(d=>{const t=pd(d);t.setDate(1);t.setMonth(t.getMonth()-1);return MONL[t.getMonth()]+' '+t.getFullYear()})(x.date),inm=st.cases.filter(c=>!c.s&&c.co===co&&c.status==='paid'&&c.st&&c.st.stmt===pm),sum=inm.reduce((t,c)=>t+calc(c).take,0);
+      plan.push({ref:'(several)',date:x.date,type:'Payment',act:'skip',why:inm.length?`${what} for several cases. The ${pm} report has ${inm.length} paid case${inm.length===1?'':'s'} totaling ${money(sum,1)} to you${eq(sum,x.amt)?', which matches':`, ${money(Math.abs(sum-x.amt),1)} ${sum>x.amt?'more':'less'} than this payment`}.`:`${what} for several cases, none listed by name. Add the ${pm} SCS report to see which cases it covers.`});return}
+    const done=st.cases.find(c=>c.co===co&&c.st&&(c.st.docs||[]).includes(x.doc));if(done){plan.push({ref:x.ref,date:done.date,type:x.no,act:'skip',why:what+' · already recorded'});return}
+    const mine=pool().filter(c=>sameApp(c.ref,x.ref)&&c.date<=x.date);
+    const pm=(d=>{const t=pd(d);t.setDate(1);t.setMonth(t.getMonth()-1);return MONL[t.getMonth()]+' '+t.getFullYear()})(x.date),near=c=>c.st&&c.st.stmt===pm&&Math.abs(calc(c).take-x.amt)<=.2*x.amt;
+    const fresh=c=>c.status==='paid'&&!(c.st&&(c.st.docs||[]).length),paid=mine.find(c=>fresh(c)&&(eq(+c.payable,x.amt)||eq(calc(c).take,x.amt)))||mine.find(c=>fresh(c)&&near(c));
+    if(paid){used.add(paid);plan.push({ref:x.ref,date:paid.date,type:x.no,x,c:paid,act:'confirm',why:`${what} · already marked paid${paid.st&&paid.st.stmt?` from the ${paid.st.stmt} report`:''}; adds the payment date`+(eq(calc(paid).take,x.amt)?'':` (the report showed ${money(calc(paid).take,1)}, so this changes it to ${money(x.amt,1)})`)});return}
+    const sc=c=>eq(take(c),x.amt)||(c.st&&eq(c.st.billed*pct,x.amt))?0:1;
+    const c=mine.filter(c=>c.status!=='paid').sort((a,b)=>sc(a)-sc(b)||(a.date<b.date?-1:1))[0];
+    if(c){used.add(c);plan.push({ref:x.ref,date:c.date,type:x.no,x,c,act:'paid',why:what+(sc(c)?` · expected ${money(take(c),1)}`:'')});return}
+    const last=st.cases.filter(c=>!c.s&&c.co===co&&!/\s/.test(c.ref||'')&&sameApp(c.ref,x.ref)&&c.date<=x.date&&(c.status==='paid'||plan.some(q=>q.c===c&&q.act==='paid'))&&dayDiff(c.date,x.date)<=400).sort((a,b)=>a.date<b.date?1:-1)[0];
+    if(last){plan.push({ref:x.ref,date:last.date,type:x.no,x,c:last,act:'extra',why:`${what} · no unpaid visit for ${x.ref}, so it's added as another payment on this visit`});return}
+    plan.push({ref:x.ref,date:'',type:x.no,x,act:'add',why:`${what} · no visit logged for ${x.ref}, so a paid case is added (visit date unknown)`})});
+  planSheet('Support Claim Services payments',`${esc(name)} · ${pays.length} payments. Each one is matched to a visit by initials and amount and marked <b>Paid</b> on the date SCS paid it. Names are saved as initials only.`,plan,()=>{let p=0,a=0,r=0,k=0,e=0;const touched=[];
+    const mark=(c,x)=>{const coll=+(x.amt/pct).toFixed(2),billed=c.st&&c.st.billed!=null?c.st.billed:null;if(billed)setBilled(c,billed);
+      if(c.kind!=='OTHER'){const base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee;c.adj=Math.abs(coll-base)<.02?'':+(coll-base).toFixed(2)}
+      Object.assign(c,{status:'paid',payable:x.amt,ded:0,paidOn:x.date,u:Date.now()});c.st=Object.assign({},c.st,{coll,pay:x.amt,docs:[...((c.st&&c.st.docs)||[]),x.doc],paidDate:x.date});addNote(c,`paid ${fdate(x.date)} (SCS payment ${x.doc})`);touched.push(c)};
+    plan.forEach(q=>{if(q.act==='remove'){st.cases=st.cases.filter(c=>c!==q.c);tomb(q.c.id,'case');r++}
+      else if(q.act==='confirm'){if(!eq(calc(q.c).take,q.x.amt)){q.c.payable=+(q.x.amt+(+q.c.ded||0)).toFixed(2);addNote(q.c,`SCS paid ${money(q.x.amt,1)} on ${fdate(q.x.date)}, not the ${money(calc(Object.assign({},q.c,{payable:q.c.st.pay})).take,1)} on the report`)}q.c.paidOn=q.x.date;q.c.st=Object.assign({},q.c.st,{docs:[...((q.c.st&&q.c.st.docs)||[]),q.x.doc],paidDate:q.x.date});q.c.u=Date.now();k++}
+      else if(q.act==='paid'){mark(q.c,q.x);p++}
+      else if(q.act==='extra'){const c=q.c,S=c.st||{},base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee,coll=+((S.coll!=null?+S.coll:base+(+c.adj||0))+q.x.amt/pct).toFixed(2);
+        if(c.kind!=='OTHER')c.adj=Math.abs(coll-base)<.02?'':+(coll-base).toFixed(2);c.payable=+((+c.payable||0)+q.x.amt).toFixed(2);c.paidOn=q.x.date;
+        c.st=Object.assign({},S,{coll,pay:c.payable,docs:[...(S.docs||[]),q.x.doc],paidDate:q.x.date});addNote(c,`another payment ${money(q.x.amt,1)} on ${fdate(q.x.date)} (SCS payment ${q.x.doc})`);c.u=Date.now();touched.push(c);e++}
+      else if(q.act==='add'){const g=guessFromBilled(q.x.amt/pct,q.x.date),c=newScsCase(Object.assign({ref:q.x.ref,date:q.x.date,notes:'Visit date not on the SCS payment list'},g?{code:g.code,interp:g.interp,pages:g.pages||'',hours:g.hours||''}:{}));st.cases.push(c);mark(c,q.x);a++}});
+    const flag=touched.filter(needsLook);
+    return `SCS payments: ${p} marked paid, ${k} already paid (date added)${e?`, ${e} added as another payment on a visit`:''}${a?`, ${a} added`:''}${r?`, ${r} mistaken entries removed`:''}.`+(flag.length?` ⚠ ${flag.length} need${flag.length===1?'s':''} a look. See “Worth asking about.”`:'')})}
 /* ---------- Reports: paid, still owed or not billed yet, for an accountant or a company's billing department ---------- */
 const REPKIND={paid:'Paid',owed:'Still owed (submitted, not paid)',notbilled:'Not billed yet (report due)'};
 const repKind=c=>c.status==='paid'?'paid':c.status==='billed'?'owed':'notbilled';
@@ -821,7 +859,7 @@ function prepFile(f){
   const table=rows=>{rows=rows.map(r=>r.map(v=>v instanceof Date?v:String(v??'').trim())).filter(r=>r.some(v=>v!==''));
     const hdr=r=>r.map(v=>String(v).trim().toLowerCase());
     {const rep=parseScsReport(rows,f.name);if(rep){if(!rep.coll.length&&!rep.billed.length){toast(`Couldn't find any claimants in ${f.name}.`);return null}return {rank:2,open:()=>openScsReport(f.name,rep)}}}
-    {const h=hdr(rows[0]||[]);if(h.includes('listing status')&&h.includes('exam date'))return {rank:0,open:()=>openScsListings(f.name,rows)};
+    {const h=hdr(rows[0]||[]);if(isScsLedger(h))return {rank:3,open:()=>openScsLedger(f.name,rows)};if(h.includes('listing status')&&h.includes('exam date'))return {rank:0,open:()=>openScsListings(f.name,rows)};
      if((h.includes('total fee')&&h.includes('exam date')&&h.includes('claimant'))||(h.some(x=>/balance due$/.test(x))&&h.some(x=>/: dos$/.test(x))))return {rank:1,open:()=>openScsOpen(f.name,rows)}}
     const hi=rows.findIndex(r=>r.filter(v=>v!=='').length>=3);if(hi<0||rows.length<hi+2){toast(`Couldn't find a header row and cases in ${f.name}.`);return null}
     return {rank:1,open:()=>openImport(f.name,rows[hi].map((h,i)=>String(h)||'Column '+(i+1)),rows.slice(hi+1))}};
@@ -1172,7 +1210,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261221122810';
+const APP_VERSION='20261221181949';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

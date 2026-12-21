@@ -792,7 +792,7 @@ function openScsLedger(name,rows){const H=rows[0].map(h=>String(h).trim().toLowe
     const mine=pool().filter(c=>sameApp(c.ref,x.ref)&&c.date<=x.date);
     const pm=(d=>{const t=pd(d);t.setDate(1);t.setMonth(t.getMonth()-1);return MONL[t.getMonth()]+' '+t.getFullYear()})(x.date),near=c=>c.st&&c.st.stmt===pm&&Math.abs(calc(c).take-x.amt)<=.2*x.amt;
     const fresh=c=>c.status==='paid'&&!(c.st&&(c.st.docs||[]).length),paid=mine.find(c=>fresh(c)&&(eq(+c.payable,x.amt)||eq(calc(c).take,x.amt)))||mine.find(c=>fresh(c)&&near(c));
-    if(paid){used.add(paid);plan.push({ref:x.ref,date:paid.date,type:x.no,x,c:paid,act:'confirm',why:`${what} · already marked paid${paid.st&&paid.st.stmt?` from the ${paid.st.stmt} report`:''}; adds the payment date`+(eq(calc(paid).take,x.amt)?'':` (the report showed ${money(calc(paid).take,1)}, so this changes it to ${money(x.amt,1)})`)});return}
+    if(paid){used.add(paid);const dl=eq(calc(paid).take,x.amt)?0:+(x.amt-calc(paid).take).toFixed(2);plan.push({ref:x.ref,date:paid.date,type:x.no,x,c:paid,dl,act:'confirm',why:`${what} · already marked paid${paid.st&&paid.st.stmt?` from the ${paid.st.stmt} report`:''}; adds the payment date`+(eq(calc(paid).take,x.amt)?'':` (the report showed ${money(calc(paid).take,1)}, so this changes it to ${money(x.amt,1)})`)});return}
     const sc=c=>eq(take(c),x.amt)||(c.st&&eq(c.st.billed*pct,x.amt))?0:1;
     const c=mine.filter(c=>c.status!=='paid').sort((a,b)=>sc(a)-sc(b)||(a.date<b.date?-1:1))[0];
     if(c){used.add(c);plan.push({ref:x.ref,date:c.date,type:x.no,x,c,act:'paid',why:what+(sc(c)?` · expected ${money(take(c),1)}`:'')});return}
@@ -804,7 +804,7 @@ function openScsLedger(name,rows){const H=rows[0].map(h=>String(h).trim().toLowe
       if(c.kind!=='OTHER'){const base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee;c.adj=Math.abs(coll-base)<.02?'':+(coll-base).toFixed(2)}
       Object.assign(c,{status:'paid',payable:x.amt,ded:0,paidOn:x.date,u:Date.now()});c.st=Object.assign({},c.st,{coll,pay:x.amt,docs:[...((c.st&&c.st.docs)||[]),x.doc],paidDate:x.date});addNote(c,`paid ${fdate(x.date)} (SCS payment ${x.doc})`);touched.push(c)};
     plan.forEach(q=>{if(q.act==='remove'){st.cases=st.cases.filter(c=>c!==q.c);tomb(q.c.id,'case');r++}
-      else if(q.act==='confirm'){if(!eq(calc(q.c).take,q.x.amt)){q.c.payable=+(q.x.amt+(+q.c.ded||0)).toFixed(2);addNote(q.c,`SCS paid ${money(q.x.amt,1)} on ${fdate(q.x.date)}, not the ${money(calc(Object.assign({},q.c,{payable:q.c.st.pay})).take,1)} on the report`)}q.c.paidOn=q.x.date;q.c.st=Object.assign({},q.c.st,{docs:[...((q.c.st&&q.c.st.docs)||[]),q.x.doc],paidDate:q.x.date});q.c.u=Date.now();k++}
+      else if(q.act==='confirm'){if(q.dl){q.c.payable=+((+q.c.payable||0)+q.dl).toFixed(2);addNote(q.c,`SCS paid ${money(q.x.amt,1)} on ${fdate(q.x.date)}, ${money(Math.abs(q.dl),1)} ${q.dl<0?'less':'more'} than the report showed`)}q.c.paidOn=q.x.date;q.c.st=Object.assign({},q.c.st,{docs:[...((q.c.st&&q.c.st.docs)||[]),q.x.doc],paidDate:q.x.date});q.c.u=Date.now();k++}
       else if(q.act==='paid'){mark(q.c,q.x);p++}
       else if(q.act==='extra'){const c=q.c,S=c.st||{},base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee,coll=+((S.coll!=null?+S.coll:base+(+c.adj||0))+q.x.amt/pct).toFixed(2);
         if(c.kind!=='OTHER')c.adj=Math.abs(coll-base)<.02?'':+(coll-base).toFixed(2);c.payable=+((+c.payable||0)+q.x.amt).toFixed(2);c.paidOn=q.x.date;
@@ -1210,7 +1210,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261221181949';
+const APP_VERSION='20261221182048';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

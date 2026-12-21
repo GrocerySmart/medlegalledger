@@ -350,9 +350,9 @@ function audit(c){
   if(coll<billed-.5)items.push({t:`The insurer paid ${money(coll,1)} of the ${money(billed,1)} billed, ${money(billed-coll,1)} short.`,amt:billed-coll,kind:'short'});
   const pct=(c.code==='ML204'||c.code==='ML205')&&CO.depoPct!=null&&CO.depoPct!==''?+CO.depoPct:+CO.pct,want=+(coll*pct/100).toFixed(2);
   if(pay!=null&&Math.abs(pay-want)>1)items.push({t:`You were paid ${money(pay,1)}; your ${pct}% of the ${money(coll,1)} collected is ${money(want,1)}.`,amt:want-pay,kind:'split'});
-  if(c.ded!==''&&c.ded!=null&&+c.ded>(+CO.perBill||0)+.01)items.push({t:`${money(+c.ded,1)} was taken in fees on this bill; ${CO.name} usually takes ${money(+CO.perBill||0,1)}.`,amt:+c.ded-(+CO.perBill||0),kind:'fees'});
+  if(c.ded!==''&&c.ded!=null&&+c.ded>(+CO.perBill||0)+.01)items.push({t:`Deductions on this bill: ${money(+c.ded,1)} (standard per-bill fee: ${money(+CO.perBill||0,1)}).`,amt:+c.ded-(+CO.perBill||0),kind:'fees'});
   const fee=calc(c).fee,twin=c.code!=='ML204'&&st.cases.find(x=>x!==c&&x.status==='paid'&&x.code===c.code&&sameApp(x.ref,c.ref)&&Math.abs(dayDiff(x.date,c.date))<=90&&Math.abs(calc(x).fee-fee)<.01&&String(+x.pages||'')===String(+c.pages||''));
-  if(twin)items.push({t:`Same type, pages and amount as ${twin.ref}'s ${twin.code} on ${fdate(twin.date)}. Worth a glance to make sure it wasn't billed twice.`,amt:0,kind:'twin',soft:true});
+  if(twin)items.push({t:`Same type, pages and amount as ${twin.ref}'s ${twin.code} on ${fdate(twin.date)}.`,amt:0,kind:'twin',soft:true});
   return {items,base,billed,coll,pay,pct}}
 const chkSig=a=>a.items.map(i=>i.kind+':'+Math.round(i.amt||0)).join('|');
 const isChecked=(c,a)=>!!(c.ok&&a&&a.items.length&&c.ok.sig===chkSig(a));
@@ -1172,7 +1172,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261218230422';
+const APP_VERSION='20261221122810';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

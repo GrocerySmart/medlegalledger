@@ -34,6 +34,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
 .mute{color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#tipBox{position:fixed;z-index:9999;max-width:320px;padding:8px 10px;border-radius:8px;background:#13324a;color:#fff;font-size:14px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;opacity:0;transition:opacity .1s;left:-999px;top:-999px}#tipBox.on{opacity:1}
 </style>
 </head>
 <body>
@@ -252,7 +253,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
   <p class="mute" style="max-width:66ch;margin:0 0 18px">Quick answers to common questions. If something isn't working, use <b>Ask a question</b>: it starts an email with a few details filled in. Please don't include applicant names; initials are fine. (Importing files into the tracker never needs blacking out. That's only for a file you email to someone, such as one that won't import.)</p>
   <div class="faq">
     <details><summary>How do I get my cases in?</summary><p>Drop files on the <b>Cases</b> page (or click <b>Import</b>). The tracker reads MD Panel agendas and monthly physician statements, Support Claim Services appointment lists, monthly reports and open balances, and most Excel or CSV spreadsheets. Agendas and statements can go in any order, and dropping the same file twice won't add anything twice. You don't need to black out names: the file is read on your own device, nothing is uploaded, and only initials are saved. For anything else, click <b>+ New case</b>.</p></details>
-    <details><summary>Can I import payments?</summary><p>Yes, from any company. Ask the company for a list of payments made to you as a spreadsheet (Excel or CSV) and drop it on <b>Cases</b>. The first time, check which column is the date paid, the applicant and the amount, and say whether the amount is what you were paid or what the insurer paid. Each payment is matched to its visit by initials and amount (and visit date, if the list has one) and the case changes to <b>Paid</b>. Dropping the same list twice won't count anything twice. A payment that covers several cases without names is shown but not split up; that month's statement does that.</p></details>
+    <details><summary>Can I import payments?</summary><p>Yes, from any company. Drop a payment list (Excel or CSV) or a remittance advice PDF on <b>Cases</b>. A remittance PDF splits one payment by applicant, and anything taken back (a credit memo) goes under Other fees and charges. For a spreadsheet, check which column is the date paid, the applicant and the amount, and say whether the amount is what you were paid or what the insurer paid. Each payment is matched to its visit by initials and amount (and visit date, if the list has one) and the case changes to <b>Paid</b>. Dropping the same list twice won't count anything twice. A payment that covers several cases without names is shown but not split up; that month's statement does that.</p></details>
     <details><summary>Why does a case say "Report submitted" instead of "Paid"?</summary><p>A case only becomes <b>Paid</b> when a payment record shows money paid to you: an MD Panel monthly statement, or the <b>Collected</b> side of a Support Claim Services report. Being billed isn't the same as being paid. The Overview shows <b>Received</b> and <b>Still owed to you</b> separately.</p></details>
     <details><summary>What does the Check column mean?</summary><p>Each case is compared with the fee schedule and with the company's statement: billed correctly, paid in full, your share right, fees as usual, nothing billed twice, nothing unpaid too long. <b>✓ OK</b> means it matches. <b>Ask</b> means something is worth asking the company about; open the case to see what. If you've looked into it and it's fine, click <b>Checked, it's fine</b> in the case to clear the flag.</p></details>
     <details><summary>How do I mark a no-show?</summary><p>On the Overview, click <b>No-show</b> next to the case under Reports due, or open the case and use <b>Applicant didn't show</b>. It becomes an ML200 missed appointment ($503.75, plus $3 a page over 200 if records came in). MD Panel agendas that say "No Show", and Support Claim Services lists, mark these for you.</p></details>
@@ -714,7 +715,7 @@ function findOpen(co,ref,type,until,date,amt,mode){const sv=amt?svcOf(amt,until|
   const eq=(x,y)=>x!=null&&y!=null&&Math.abs(x-y)<.01,base=c=>calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee;
   const score=c=>mode==='billed'?(eq(base(c),amt)?0:2)+(c.st&&c.st.billed?1:0):(c.st&&eq(c.st.billed,amt)?0:eq(base(c),amt)?1:2);
   return L.sort((a,b)=>score(a)-score(b)||(mode==='billed'?(a.date<b.date?1:-1):(a.date<b.date?-1:1)))[0]}
-function planSheet(title,note,plan,go){const lab={add:['amb','Add'],update:['grn','Update'],remove:['red','Remove'],paid:['grn','Mark paid'],confirm:['grn','Already paid'],extra:['grn','Another payment'],billed:['','Record bill'],skip:['','No change']};
+function planSheet(title,note,plan,go){const lab={add:['amb','Add'],update:['grn','Update'],remove:['red','Remove'],paid:['grn','Mark paid'],confirm:['grn','Already paid'],extra:['grn','Another payment'],back:['red','Taken back'],billed:['','Record bill'],skip:['','No change']};
   const counts=Object.keys(lab).map(k=>[k,plan.filter(p=>p.act===k).length]).filter(x=>x[1]);
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="shT">${esc(title)}</h2><button class="btn sm" type="button" data-close>Close</button></div>
   <p class="mute" style="margin:8px 0 0">${note}</p>
@@ -782,15 +783,34 @@ function openScsLedger(name,rows){const H=rows[0].map(h=>String(h).trim().toLowe
   const pays=rows.slice(1).map(r=>({date:toYmd(r[I.d]),type:String(r[I.t]||''),doc:String(r[I.doc]||'').trim(),amt:num(r[I.amt]),nm:String(r[I.nm]||'').trim(),cn:I.cn>=0?String(r[I.cn]||'').trim():'',no:I.no>=0?String(r[I.no]||'').trim():''}))
     .filter(x=>x.date&&x.amt>0&&(!x.type||/payment/i.test(x.type))).map(x=>Object.assign(x,{ref:initials(x.nm)}));
   applyPayments({name,co:scsCo(),pays,nos:pays.flatMap(x=>[x.cn,x.no])})}
+/* Remittance advice PDF: one payment, split by claimant. Lines are Invoice (paid) or Credit Memo (taken back). */
+function parseRemit(pages,fname){const lines=[];pages.forEach(p=>{const rows=[];p.items.slice().sort((a,b)=>a.top-b.top||a.x-b.x).forEach(i=>{const r=rows.find(r=>Math.abs(r.top-i.top)<3);if(r)r.items.push(i);else rows.push({top:i.top,items:[i]})});rows.forEach(r=>lines.push(r.items.sort((a,b)=>a.x-b.x).map(i=>i.s.trim()).filter(Boolean).join(' ')))});
+  const txt=lines.join('\n');if(!/remittance|payment advice|explanation of payment/i.test(txt)||!/claimant|applicant|patient/i.test(txt))return null;
+  const RE=/^(?:(\d{3,})\s+)?(Invoice|Credit Memo|Payment|Adjustment|Refund)\s+(\S+)\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s+(\(?-?\$?[\d,]+\.\d{2}\)?)\s+(.+)$/i;
+  const rows=[];let payNo='';lines.forEach(l=>{const m=l.match(RE);if(!m){const n=l.match(/^(\d{4,})$/);if(n&&!rows.length)payNo=n[1];return}if(m[1])payNo=m[1];rows.push({type:m[2],inv:m[3],dd:toDate(m[4]),amt:num(m[5].replace(/[()]/g,''))*(/\(/.test(m[5])?-1:1),rest:m[6].split(/\s+/)})});
+  if(!rows.length)return null;
+  /* The doctor's name ends every line; drop the words they all share. */
+  let k=0;while(rows.every(r=>r.rest.length>k+2&&r.rest[r.rest.length-1-k]===rows[0].rest[rows[0].rest.length-1-k]))k++;if(rows.length===1)k=Math.min(2,rows[0].rest.length-3);
+  rows.forEach(r=>{const w=r.rest.slice(0,r.rest.length-k),ni=w.findIndex(t=>/^[A-Z]{2,6}-\d{4}-\d+$/.test(t)),no=ni>=0?w[ni]:'',nm=(ni>=0?w.slice(1,ni):w.slice(1)).join(' ');Object.assign(r,{cn:w[0]||'',no,ref:initials(nm.replace(/\S*\d\S*/g,' '))})});
+  const tot=(txt.match(/total\s*:?\s*\$?([\d,]+\.\d{2})/i)||[])[1];
+  let m=fname.match(/(\d{1,2})[.\-_](\d{1,2})[.\-_](\d{2,4})(?!\d)/),date='';if(m)date=toDate(`${m[1]}/${m[2]}/${m[3]}`);if(!date&&(m=fname.match(/(\d{4})-(\d{2})-(\d{2})/)))date=`${m[1]}-${m[2]}-${m[3]}`;
+  if(!date){m=txt.match(/(?:payment|check|remit(?:tance)?|issue|paid)\s+date\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i);if(m)date=toDate(m[1])}
+  const co=(/support claim/i.test(txt)&&scsCo())||(st.set.cos.find(c=>txt.toLowerCase().includes(c.name.toLowerCase()))||{}).id||'';
+  return {payNo,date,dateGuess:!date,rows,total:tot?num(tot):null,co}}
+function openRemit(name,R){const date=R.date||R.rows.map(r=>r.dd).sort().pop(),sum=+R.rows.reduce((t,r)=>t-r.amt,0).toFixed(2);
+  if(R.total!=null&&Math.abs(sum-R.total)>.02)toast(`Heads up: the lines add up to ${money(sum,1)} but the total says ${money(R.total,1)}.`);
+  applyPayments({name:name+(R.payNo?` · payment ${R.payNo}`:'')+(R.dateGuess?' · date paid not in the file, so the latest invoice date is used':''),co:R.co||st.set.cos[0].id,
+    pays:R.rows.map(r=>({date,ref:r.ref,amt:+(-r.amt).toFixed(2),chk:R.payNo,doc:`${R.payNo}-${r.inv}`,no:r.no,what:/credit/i.test(r.type)?'credit memo':r.type})),nos:R.rows.map(r=>r.cn)})}
 /* Any company's payment list. Amounts are what the company paid you (net), unless o.gross says they are what the insurer paid. */
 function applyPayments(o){const {name,co}=o,C=coOf(co),pct=(+C.pct||100)/100,per=+C.perBill||0,short=C.name.replace(/\s*(services|inc\.?|llc)$/i,'').split(/\s+/).length>2?C.name.split(/\s+/).map(w=>w[0]).join('').toUpperCase():C.name,eq=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<.02;
-  const pays=o.pays.map(x=>{const net=o.gross?+(x.amt*pct-per).toFixed(2):x.amt;return Object.assign({},x,{gross:o.gross?x.amt:null,amt:net,doc:x.doc||`${x.date}|${x.ref}|${x.amt}`,no:x.no||''})}).filter(x=>x.date&&x.amt>0).sort((a,b)=>a.date<b.date?-1:1);
+  const all=o.pays.map(x=>{const net=o.gross&&x.amt>0?+(x.amt*pct-per).toFixed(2):x.amt;return Object.assign({},x,{gross:o.gross&&x.amt>0?x.amt:null,amt:net,doc:x.doc||`${x.date}|${x.ref}|${x.amt}`,no:x.no||''})}).filter(x=>x.date&&x.amt).sort((a,b)=>a.date<b.date?-1:1),pays=all.filter(x=>x.amt>0),backs=all.filter(x=>x.amt<0);
   const collOf=x=>x.gross!=null?x.gross:+((x.amt+per)/pct).toFixed(2);
   const plan=[],used=new Set(),take=c=>calc(Object.assign({},c,{payable:'',ded:''})).take;
   /* Cases an earlier import made from this same file, with the claim number stuck to the initials. */
   const nos=new Set((o.nos||[]).map(v=>String(v||'').trim()).filter(v=>v.length>=4));
   st.cases.filter(c=>!c.s&&c.co===co&&/\s/.test(c.ref||'')&&nos.has(String(c.ref).split(/\s+/).slice(1).join(' '))).forEach(c=>{used.add(c);plan.push({ref:String(c.ref).split(/\s+/)[0],date:c.date,type:'',c,act:'remove',why:'added by mistake from this list on an earlier import'})});
   const pool=()=>st.cases.filter(c=>!c.s&&c.co===co&&!used.has(c)&&!/\s/.test(c.ref||''));
+  backs.forEach(x=>{const done=st.exps.some(e=>e.doc===x.doc);plan.push({ref:x.ref||'(several)',date:x.date,type:x.no,x,act:done?'skip':'back',why:done?`${money(-x.amt,1)} taken back · already recorded`:`${money(-x.amt,1)} taken back${x.what?` (${x.what})`:''}. Recorded under Other fees and charges; ask ${esc(short)} what it was for.`})});
   pays.forEach(x=>{const what=`${money(x.amt,1)} paid ${fdate(x.date)}`;
     if(!x.ref){const pm=(d=>{const t=pd(d);t.setDate(1);t.setMonth(t.getMonth()-1);return MONL[t.getMonth()]+' '+t.getFullYear()})(x.date),inm=st.cases.filter(c=>!c.s&&c.co===co&&c.status==='paid'&&c.st&&c.st.stmt===pm),sum=inm.reduce((t,c)=>t+calc(c).take,0);
       plan.push({ref:'(several)',date:x.date,type:'Payment',act:'skip',why:inm.length?`${what} for several cases. The ${pm} report has ${inm.length} paid case${inm.length===1?'':'s'} totaling ${money(sum,1)} to you${eq(sum,x.amt)?', which matches':`, ${money(Math.abs(sum-x.amt),1)} ${sum>x.amt?'more':'less'} than this payment`}.`:`${what} for several cases, none listed by name. Add the ${pm} ${esc(short)} report or statement to see which cases it covers.`});return}
@@ -812,7 +832,8 @@ function applyPayments(o){const {name,co}=o,C=coOf(co),pct=(+C.pct||100)/100,per
     const mark=(c,x)=>{const coll=collOf(x),billed=c.st&&c.st.billed!=null?c.st.billed:null,g=guessFromBilled(billed||coll,c.date);if(g&&g.code===c.code&&c.kind!=='OTHER'){if(g.interp&&!c.interp)c.interp=true;if(g.pages&&!(+c.pages))c.pages=g.pages}if(billed)setBilled(c,billed);
       if(c.kind!=='OTHER'){const base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee;c.adj=Math.abs(coll-base)<.02?'':+(coll-base).toFixed(2)}
       Object.assign(c,{status:'paid',payable:x.amt,ded:0,paidOn:x.date,u:Date.now()});c.st=Object.assign({},c.st,{coll,pay:x.amt,docs:[...((c.st&&c.st.docs)||[]),x.doc],paidDate:x.date});addNote(c,`paid ${fdate(x.date)}${(x.chk||!/\|/.test(x.doc))?` (${short} payment ${x.chk||x.doc})`:''}`);touched.push(c)};
-    plan.forEach(q=>{if(q.act==='remove'){st.cases=st.cases.filter(c=>c!==q.c);tomb(q.c.id,'case');r++}
+    let t=0;plan.forEach(q=>{if(q.act==='back'){st.exps.push({id:uid(),date:q.x.date,label:`Taken back${q.x.what?' ('+q.x.what.toLowerCase()+')':''}${q.x.ref?' · '+q.x.ref:''}`,amount:+(-q.x.amt).toFixed(2),co,notes:`${short} payment ${q.x.chk||''}`.trim(),src:'payment',doc:q.x.doc,u:Date.now()});t++}
+      else if(q.act==='remove'){st.cases=st.cases.filter(c=>c!==q.c);tomb(q.c.id,'case');r++}
       else if(q.act==='confirm'){if(q.dl){q.c.payable=+((+q.c.payable||0)+q.dl).toFixed(2);addNote(q.c,`${short} paid ${money(q.x.amt,1)} on ${fdate(q.x.date)}, ${money(Math.abs(q.dl),1)} ${q.dl<0?'less':'more'} than the report showed`)}q.c.paidOn=q.x.date;q.c.st=Object.assign({},q.c.st,{docs:[...((q.c.st&&q.c.st.docs)||[]),q.x.doc],paidDate:q.x.date,confirmed:true});q.c.u=Date.now();k++}
       else if(q.act==='paid'){mark(q.c,q.x);p++}
       else if(q.act==='extra'){const c=q.c,S=c.st||{},base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee,coll=+((S.coll!=null?+S.coll:base+(+c.adj||0))+collOf(q.x)).toFixed(2);
@@ -820,7 +841,7 @@ function applyPayments(o){const {name,co}=o,C=coOf(co),pct=(+C.pct||100)/100,per
         c.st=Object.assign({},S,{coll,pay:c.payable,docs:[...(S.docs||[]),q.x.doc],extra:[...(S.extra||[]),q.x.doc],paidDate:q.x.date});addNote(c,`another payment ${money(q.x.amt,1)} on ${fdate(q.x.date)}${(q.x.chk||!/\|/.test(q.x.doc))?` (${short} payment ${q.x.chk||q.x.doc})`:''}`);c.u=Date.now();touched.push(c);e++}
       else if(q.act==='add'){const g=guessFromBilled(collOf(q.x),q.x.visit||q.x.date),c=newScsCase(Object.assign({co,ref:q.x.ref,date:q.x.visit||q.x.date,notes:(svcOf(collOf(q.x),q.x.date)==='ML203'?'Supplemental. ':'')+(q.x.visit?'From a payment list':'Date not on the payment list')},g?{code:g.code,interp:g.interp,pages:g.pages||'',hours:g.hours||''}:{}));st.cases.push(c);mark(c,q.x);a++}});
     const flag=touched.filter(needsLook);
-    return `${short} payments: ${p} marked paid, ${k} already paid (date added)${e?`, ${e} added as another payment on a visit`:''}${a?`, ${a} added`:''}${r?`, ${r} mistaken entries removed`:''}.`+(flag.length?` ⚠ ${flag.length} need${flag.length===1?'s':''} a look. See “Worth asking about.”`:'')})}
+    return `${short} payments: ${p} marked paid, ${k} already paid (date added)${e?`, ${e} added as another payment on a visit`:''}${a?`, ${a} added`:''}${t?`, ${t} taken back (see Other fees and charges)`:''}${r?`, ${r} mistaken entries removed`:''}.`+(flag.length?` ⚠ ${flag.length} need${flag.length===1?'s':''} a look. See “Worth asking about.”`:'')})}
 /* ---------- Reports: paid, still owed or not billed yet, for an accountant or a company's billing department ---------- */
 const REPKIND={paid:'Paid',owed:'Still owed (submitted, not paid)',notbilled:'Not billed yet (report due)'};
 const repKind=c=>c.status==='paid'?'paid':c.status==='billed'?'owed':'notbilled';
@@ -876,6 +897,7 @@ function prepFile(f){
     return {rank:1,open:()=>openImport(f.name,rows[hi].map((h,i)=>String(h)||'Column '+(i+1)),rows.slice(hi+1))}};
   if(/\.pdf$/i.test(f.name))return pdfPages(f).then(pages=>{const stmt=parseStatement(pages);
     if(stmt&&!stmt.month){const m=f.name.match(/(\d{4})-(\d{2})-\d{2}/);if(m)stmt.month=MONL[+m[2]-1]+' '+m[1]}
+    const rem=parseRemit(pages,f.name);if(rem)return {rank:3,open:()=>openRemit(f.name,rem)};
     if(stmt){if(!stmt.rows.length){toast(`Couldn't find any bills in ${f.name}.`);return null}return {rank:2,open:()=>openStatement(f.name,stmt)}}
     const blocks=parseAgenda(pages);if(!blocks.length){toast(`Couldn't find any appointments in ${f.name}.`);return null}
     return {rank:0,open:()=>openAgenda(f.name,blocks,pages.some(p=>p.items.some(i=>/mdpanel/i.test(i.s))))}}).catch(()=>{toast(`Couldn't read ${f.name}. Check your connection and try again.`);return null});
@@ -1211,7 +1233,7 @@ async function gWrite(id){
     Supplementals:ss.map(x=>[x.id,x.req||'',x.ref||'',x._co||x.co||'',+x.pages||0,x.status||'',x.notes||'',when(x.u),JSON.stringify(x)]),
     Deleted:(st.deleted||[]).map(d=>[d.id,d.kind||'',d.at||'']),
     Settings:[['settings',JSON.stringify(st.set)]],
-    'Other Charges':(st.exps||[]).slice().sort((x,y)=>x.date<y.date?1:-1).map(x=>[x.id,x.date,x.label,x.co?coOf(x.co).name:'Paid directly',+x.amount||0,x.src==='statement'?'statement':'added by hand',x.notes||'',when(x.u),JSON.stringify(x)])};
+    'Other Charges':(st.exps||[]).slice().sort((x,y)=>x.date<y.date?1:-1).map(x=>[x.id,x.date,x.label,x.co?coOf(x.co).name:'Paid directly',+x.amount||0,x.src==='statement'?'statement':x.src==='payment'?'payment list':'added by hand',x.notes||'',when(x.u),JSON.stringify(x)])};
   await gapi(SH+'/'+id+'/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:Object.keys(rows).filter(t=>rows[t].length).map(t=>({range:"'"+t+"'!A2",values:rows[t]}))})});
   await gapi(SH+'/'+id+'/values:batchClear',{method:'POST',body:JSON.stringify({ranges:Object.keys(rows).map(t=>"'"+t+"'!A"+(rows[t].length+2)+':Z')})})}
 function queueSync(){G.dirty=(G.dirty||0)+1;saveG();if(G.on){clearTimeout(gT);gT=setTimeout(()=>gSync(),1500)}else if(SY.key){clearTimeout(gT);gT=setTimeout(()=>legacySync(),1500)}}
@@ -1257,7 +1279,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261223160356';
+const APP_VERSION='20261223170025';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}
@@ -1282,6 +1304,16 @@ else if(EMBED){}
 else if(G.on){if(tokOK())gSync();else if(CID&&navigator.onLine!==false&&!noSilent)gRedirect('none');else{G.need=true;gUI()}}
 else if(SY.key)legacySync();
 }
+
+/* Hover notes: browsers wait about a second before showing a title. Show them in half that. */
+(()=>{const box=document.createElement('div');box.id='tipBox';box.setAttribute('role','tooltip');document.body.appendChild(box);let t=null,cur=null;
+  const hide=()=>{clearTimeout(t);t=null;box.classList.remove('on');if(cur&&cur.dataset.tip&&!cur.title)cur.title=cur.dataset.tip;cur=null};
+  document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('[title]');if(!el||el===cur||matchMedia('(hover: none)').matches)return;hide();
+    cur=el;el.dataset.tip=el.title;el.removeAttribute('title');if(!el.getAttribute('aria-label')&&!el.textContent.trim())el.setAttribute('aria-label',el.dataset.tip);
+    t=setTimeout(()=>{box.textContent=el.dataset.tip;box.classList.add('on');const r=el.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
+      let x=Math.min(Math.max(8,r.left+r.width/2-w/2),innerWidth-w-8),y=r.bottom+8;if(y+h>innerHeight-8)y=r.top-h-8;box.style.left=x+'px';box.style.top=y+'px'},450)});
+  document.addEventListener('mouseout',e=>{if(cur&&(!e.relatedTarget||!cur.contains(e.relatedTarget)))hide()});
+  addEventListener('scroll',hide,true);document.addEventListener('mousedown',hide)})();
 </script>
 </body>
 </html>

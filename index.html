@@ -54,6 +54,10 @@ td.msub,.why{display:none}
 .cf{display:block;min-width:0}.cf input{width:100%}.cl{display:none}
 @media(max-width:700px){.coHead{display:none!important}#cos .coRow{grid-template-columns:repeat(3,minmax(0,1fr)) 44px;grid-template-areas:"n n n x" "a b c .";padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px;align-items:end}
 #cos .coRow .cn{grid-area:n}#cos .coRow .cf:nth-child(2){grid-area:a}#cos .coRow .cf:nth-child(3){grid-area:b}#cos .coRow .cf:nth-child(4){grid-area:c}#cos .coRow .x{grid-area:x;align-self:end;width:44px}.cl{display:block;font-size:13px;color:var(--mute);margin-bottom:4px;line-height:1.25}}
+#tbl tbody td:nth-child(9) .pill{flex:0 0 auto;white-space:nowrap}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}
+html,body{max-width:100%;overflow-x:hidden}#sheet{overflow-x:hidden}
+@media(max-width:600px){.feeT{width:100%;font-size:14px}.feeT th,.feeT td{padding:6px 4px;white-space:normal}.feeT td.n,.feeT th.n{white-space:nowrap}.wide{display:none}}
 </style>
 </head>
 <body>
@@ -241,7 +245,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
     <div class="panel">
       <h2>Fee schedule (8 CCR §9795)</h2>
       <p class="mute" id="feeNote" style="margin:0 0 12px;font-size:15px"></p>
-      <div class="scroll"><table class="feeT"><thead><tr><th>Code</th><th class="n">Fee</th><th class="n">Pages included</th></tr></thead><tbody id="fees"></tbody></table></div>
+      <div class="scroll"><table class="feeT"><thead><tr><th>Code</th><th class="n">Fee</th><th class="n">Pages<span class="wide"> included</span></th></tr></thead><tbody id="fees"></tbody></table></div>
       <ul class="list" id="feeRules" style="margin-top:10px;font-size:15px"></ul>
     </div>
     <div class="panel" style="grid-column:1/-1">
@@ -590,6 +594,7 @@ $('#tbl tbody').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.tar
 /* ---------- case sheet ---------- */
 let lastFocus=null;
 function openSheet(html){lastFocus=document.activeElement;$('#sheet').innerHTML=html;$('#ov').hidden=false;document.body.style.overflow='hidden';setTimeout(()=>{const f=$('#sheet [autofocus]')||$('#sheet input');f&&f.focus()},30)}
+document.addEventListener('click',e=>{if(e.target.closest('#sheet [data-close]')&&!$('#ov').hidden)closeSheet()});
 function closeSheet(){$('#ov').hidden=true;document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus();if(impQ.length)setTimeout(runImp,250);else setTimeout(quietReload,800)}
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)closeSheet()});
@@ -1361,7 +1366,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20270101030335';
+const APP_VERSION='20270101031138';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

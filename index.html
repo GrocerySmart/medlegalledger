@@ -38,7 +38,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 td.msub,.why{display:none}
 @media(max-width:600px){
 #tbl tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ref st" "sub sub" "bil tk" "ck ck";gap:4px 14px;padding:14px 2px;border-bottom:1px solid var(--line);cursor:pointer}
-#tbl tbody td{display:block;padding:0;border:0;text-align:left;min-width:0}
+#tbl tbody td{display:block;padding:0;border:0;text-align:left;min-width:0}#tbl tbody tr:hover td{background:none}#tbl tbody tr:hover{background:var(--panel)}
 #tbl tbody td::before{content:none}
 #tbl tbody td:nth-child(1),#tbl tbody td:nth-child(3),#tbl tbody td:nth-child(4),#tbl tbody td:nth-child(5){display:none}
 #tbl tbody td:nth-child(2){grid-area:ref;font-size:17px;align-self:center}
@@ -322,8 +322,8 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
 .calc .acts .btn{flex:1}
 .calc .ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
 .hint{font-size:13px;color:var(--mute);font-weight:400}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;z-index:60;display:flex;gap:14px;align-items:center;font-size:15px;max-width:calc(100% - 32px)}
-.toast button{background:none;border:0;color:inherit;font-weight:800;text-decoration:underline;cursor:pointer;min-height:36px}
+.toast{position:fixed;left:16px;right:16px;margin:0 auto;width:max-content;max-width:min(560px,calc(100% - 32px));bottom:24px;background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:12px;z-index:60;display:flex;gap:14px;align-items:center;justify-content:space-between;font-size:15px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast button{flex:0 0 auto;background:none;border:1.5px solid currentColor;border-radius:8px;color:inherit;font:inherit;font-weight:700;padding:0 14px;cursor:pointer;min-height:38px}.toast button[hidden]{display:none}
 @media(max-width:760px){.toast{bottom:90px}}
 </style>
 <div class="ov" id="ov" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT" id="sheet"></div></div>
@@ -1390,7 +1390,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20270101033050';
+const APP_VERSION='20270101033405';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

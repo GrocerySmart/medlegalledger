@@ -35,6 +35,25 @@ button,select,input,textarea{font:inherit;color:inherit}
 .mute{color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #tipBox{position:fixed;z-index:9999;max-width:320px;padding:8px 10px;border-radius:8px;background:#13324a;color:#fff;font-size:14px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;opacity:0;transition:opacity .1s;left:-999px;top:-999px}#tipBox.on{opacity:1}
+td.msub,.why{display:none}
+@media(max-width:600px){
+#tbl tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ref st" "sub sub" "bil tk" "ck ck";gap:4px 14px;padding:14px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+#tbl tbody td{display:block;padding:0;border:0;text-align:left;min-width:0}
+#tbl tbody td::before{content:none}
+#tbl tbody td:nth-child(1),#tbl tbody td:nth-child(3),#tbl tbody td:nth-child(4),#tbl tbody td:nth-child(5){display:none}
+#tbl tbody td:nth-child(2){grid-area:ref;font-size:17px;align-self:center}
+#tbl tbody td:nth-child(8){grid-area:st;justify-self:end;align-self:center}
+#tbl tbody td.msub{display:block;grid-area:sub;color:var(--mute);font-size:14px}
+#tbl tbody td:nth-child(6){grid-area:bil;margin-top:4px}
+#tbl tbody td:nth-child(7){grid-area:tk;text-align:right;margin-top:4px}
+#tbl tbody td:nth-child(6)::before,#tbl tbody td:nth-child(7)::before{display:block;color:var(--mute);font-size:12px;font-weight:400;font-variant-numeric:normal;font-feature-settings:normal}
+#tbl tbody td:nth-child(6)::before{content:"Billed"}#tbl tbody td:nth-child(7)::before{content:"Take-home"}
+#tbl tbody td:nth-child(9){grid-area:ck;display:flex;gap:8px;align-items:flex-start;margin-top:4px}#tbl tbody td:nth-child(9):empty{display:none}
+#tbl tbody .why{display:block;font-size:13px;color:var(--mute);line-height:1.35}
+}
+.cf{display:block;min-width:0}.cf input{width:100%}.cl{display:none}
+@media(max-width:700px){.coHead{display:none!important}#cos .coRow{grid-template-columns:repeat(3,minmax(0,1fr)) 44px;grid-template-areas:"n n n x" "a b c .";padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px;align-items:end}
+#cos .coRow .cn{grid-area:n}#cos .coRow .cf:nth-child(2){grid-area:a}#cos .coRow .cf:nth-child(3){grid-area:b}#cos .coRow .cf:nth-child(4){grid-area:c}#cos .coRow .x{grid-area:x;align-self:end;width:44px}.cl{display:block;font-size:13px;color:var(--mute);margin-bottom:4px;line-height:1.25}}
 </style>
 </head>
 <body>
@@ -100,7 +119,7 @@ svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke
 .row .bar{height:10px;border-radius:5px;background:var(--line);margin-top:5px;overflow:hidden}
 .row .bar i{display:block;height:100%;background:var(--brand);border-radius:5px}
 .list{list-style:none;margin:0;padding:0}
-.list li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.list li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);align-items:center}.list li>span:first-child{min-width:0;flex:1 1 auto}.list li>.num{flex:0 0 auto;white-space:nowrap}#askList li{align-items:flex-start}
 .list li:first-child{border-top:0}
 .pill{font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap;background:var(--line)}
 .pill.red{background:color-mix(in srgb,var(--flag) 16%,transparent);color:var(--flag)}
@@ -135,7 +154,7 @@ svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke
     </div>
     <div class="panel" style="margin-top:20px">
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2 id="exTitle">Other fees and charges</h2><button class="btn" id="exAdd">+ Add a charge</button></div>
-      <p class="mute" style="margin:0 0 12px;font-size:15px">Costs that aren't tied to one case, like the DWC reappointment fee, board renewals or courses. Charges taken off an MD Panel statement are added for you.</p>
+      <p class="mute" style="margin:0 0 12px;font-size:15px">Costs that aren't tied to one case, like the DWC reappointment fee, board renewals or courses. Charges taken out of a company's statement or payment are added for you.</p>
       <ul class="list" id="exList"></ul>
     </div>
   </div>
@@ -173,7 +192,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
   </div>
   <div class="chk" id="chkSum" hidden></div>
   <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>Date</th><th>Applicant / case</th><th>Type</th><th>Company</th><th class="n">Pages</th><th class="n">Billed</th><th class="n">Take-home</th><th>Status</th><th>Check</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
-  <p class="mute" style="font-size:14px;margin:12px 0 0">Tip: drag your MD Panel agenda and statement PDFs (several at once is fine) anywhere on this page to import them.</p>
+  <p class="mute" style="font-size:14px;margin:12px 0 0">Tip: drag your agendas, statements and payment files (several at once is fine) anywhere on this page to import them.</p>
   <p class="empty" id="noCases" hidden style="margin:24px 0">No cases match. Clear the search or filters, or add a case.</p>
   <div style="height:40px"></div>
 </div></section>
@@ -213,7 +232,7 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
   <div class="set">
     <div class="panel">
       <h2>Management companies</h2>
-      <p class="mute" style="margin:0 0 12px;font-size:15px">The percentage is the part of each bill that comes to you. "Insurance $ per case" is the malpractice insurance most companies take from each case (MD Panel: $9). Use 0 if a company already includes it in its percentage.</p>
+      <p class="mute" style="margin:0 0 12px;font-size:15px">The percentage is the part of each bill that comes to you. "Insurance $ per case" is the malpractice insurance most companies take from each case. Use 0 if a company already includes it in its percentage.</p>
       <div id="cos"></div>
       <button class="btn sm" id="addCo">+ Add company</button>
       <h2 style="margin-top:28px">Your specialty</h2>
@@ -249,8 +268,8 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
   </div>
 </div></section>
 <section class="view" id="v-help"><div class="wrap">
-  <div class="head"><h1>Help</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tourAgain">Take the tour</button><a class="btn pri" id="askQ" href="#" style="text-decoration:none;display:inline-flex;align-items:center">Ask a question</a></div></div>
-  <p class="mute" style="max-width:66ch;margin:0 0 18px">Quick answers to common questions. If something isn't working, use <b>Ask a question</b>: it starts an email with a few details filled in. Please don't include applicant names; initials are fine. (Importing files into the tracker never needs blacking out. That's only for a file you email to someone, such as one that won't import.)</p>
+  <div class="head"><h1>Help</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tourAgain">Take the tour</button><a class="btn pri" href="#" id="toContact" style="text-decoration:none;display:inline-flex;align-items:center">Contact help</a></div></div>
+  <p class="mute" style="max-width:66ch;margin:0 0 18px">Quick answers to common questions. Can't find your answer? Use <b>Contact help</b> at the bottom of this page. Please don't include applicant names; initials are fine. (Importing files into the tracker never needs blacking out. That's only for a file you email to someone, such as one that won't import.)</p>
   <div class="faq">
     <details><summary>How do I get my cases in?</summary><p>Drop files on the <b>Cases</b> page (or click <b>Import</b>). The tracker reads MD Panel agendas and monthly physician statements, Support Claim Services appointment lists, monthly reports and open balances, and most Excel or CSV spreadsheets. Agendas and statements can go in any order, and dropping the same file twice won't add anything twice. You don't need to black out names: the file is read on your own device, nothing is uploaded, and only initials are saved. For anything else, click <b>+ New case</b>.</p></details>
     <details><summary>Can I import payments?</summary><p>Yes, from any company. Drop a payment list (Excel or CSV) or a remittance advice PDF on <b>Cases</b>. A remittance PDF splits one payment by applicant, and anything taken back (a credit memo) goes under Other fees and charges. For a spreadsheet, check which column is the date paid, the applicant and the amount, and say whether the amount is what you were paid or what the insurer paid. Each payment is matched to its visit by initials and amount (and visit date, if the list has one) and the case changes to <b>Paid</b>. Dropping the same list twice won't count anything twice. A payment that covers several cases without names is shown but not split up; that month's statement does that.</p></details>
@@ -262,9 +281,17 @@ tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
     <details><summary>How do I see my cases on my phone or another computer?</summary><p>Click <b>Sign in with Google</b> on each device and use the same Google account. Your cases are kept in a sheet called "MedLegal Tracker" in your own Google Drive, and every device stays in step with it.</p></details>
     <details><summary>Is applicant information kept private?</summary><p>The tracker saves applicant initials only, never full names. Your cases live in your browser and in your own Google Drive; there's no MedLegal Tracker server holding them. Files you import are read on your device and aren't uploaded. If you handle protected health information, keep it in a Google account covered by your own business agreement (BAA) with Google. See the <a href="privacy.html">privacy page</a>.</p></details>
     <details><summary>How do I send a report to my accountant or a billing department?</summary><p>On <b>Cases</b>, click <b>Download a report</b>. Choose Paid, Still owed and/or Not billed yet, one company or all, and the dates, then click <b>Excel</b> or <b>PDF</b>. Reports show initials only.</p></details>
-    <details><summary>An import says it couldn't read my file.</summary><p>The company may have changed its layout, or it's a kind of file the tracker hasn't seen yet. Use <b>Ask a question</b>, black out the names, and attach the file so it can be added.</p></details>
+    <details><summary>An import says it couldn't read my file.</summary><p>The company may have changed its layout, or it's a kind of file the tracker hasn't seen yet. Use <b>Contact help</b> at the bottom of Help, black out the names, and attach the file so it can be added.</p></details>
     <details><summary>Where do the fees come from?</summary><p>The California Medical-Legal Fee Schedule (8 CCR §9795). It's checked every month; a new schedule applies only to cases on or after its start date. You can see the current one under Settings.</p></details>
     <details><summary>Where did the Supplementals tab go?</summary><p>Supplementals are regular cases now. Click <b>+ New case</b> and choose <b>ML203</b>; the date becomes the date requested. The Overview lists supplementals in progress.</p></details>
+  </div>
+  <div class="card" id="contact" style="margin-top:22px;max-width:760px">
+    <h2>Didn't find your answer?</h2>
+    <p class="mute" style="margin:6px 0 14px;font-size:15px">Ask anything, however specific. A person reads every question and replies by email. Use initials only; please don't include applicant names.</p>
+    <label class="fl">Your question<textarea id="cq" rows="5" placeholder="What were you trying to do, and what happened?"></textarea></label>
+    <label class="fl" style="margin-top:10px">Your email, for the reply<input id="cqe" type="email" autocomplete="email" placeholder="you@example.com"></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" type="button" id="askQ">Send question</button><button class="btn" type="button" id="cqCopy">Copy the help email address</button></div>
+    <p class="mute" style="margin:12px 0 0;font-size:14px">Send question opens your email app with everything filled in; just press send. If no email app opens, copy the address and write to <b>evaluations@drlaurencortjens.com</b> from any email.</p>
   </div>
 </div></section>
 </main>
@@ -352,7 +379,7 @@ function audit(c){
   if(coll<billed-.5)items.push({t:`The insurer paid ${money(coll,1)} of the ${money(billed,1)} billed, ${money(billed-coll,1)} short.`,amt:billed-coll,kind:'short'});
   const pct=(c.code==='ML204'||c.code==='ML205')&&CO.depoPct!=null&&CO.depoPct!==''?+CO.depoPct:+CO.pct,want=+(coll*pct/100).toFixed(2);
   if(pay!=null&&Math.abs(pay-want)>1)items.push({t:`You were paid ${money(pay,1)}; your ${pct}% of the ${money(coll,1)} collected is ${money(want,1)}.`,amt:want-pay,kind:'split'});
-  if(c.ded!==''&&c.ded!=null&&+c.ded>(+CO.perBill||0)+.01)items.push({t:`Deductions on this bill: ${money(+c.ded,1)} (standard per-bill fee: ${money(+CO.perBill||0,1)}).`,amt:+c.ded-(+CO.perBill||0),kind:'fees'});
+  if(c.ded!==''&&c.ded!=null&&+c.ded>(+CO.perBill||0)+.01)items.push({t:`Deductions on this bill: ${money(+c.ded,1)}${+CO.perBill?` (standard per-bill fee: ${money(+CO.perBill,1)})`:''}.`,amt:+c.ded-(+CO.perBill||0),kind:'fees'});
   const fee=calc(c).fee,twin=c.code!=='ML204'&&st.cases.find(x=>x!==c&&x.status==='paid'&&x.code===c.code&&sameApp(x.ref,c.ref)&&Math.abs(dayDiff(x.date,c.date))<=90&&Math.abs(calc(x).fee-fee)<.01&&String(+x.pages||'')===String(+c.pages||''));
   if(twin)items.push({t:`Same type, pages and amount as ${twin.ref}'s ${twin.code} on ${fdate(twin.date)}.`,amt:0,kind:'twin',soft:true});
   return {items,base,billed,coll,pay,pct}}
@@ -485,11 +512,14 @@ function tour(i=0){let el=$('#tour');if(!el){el=document.createElement('div');el
   const done=()=>{try{localStorage.setItem('mll-tour','1')}catch(e){}el.remove()};
   $('#tSkip').onclick=done;if($('#tBack'))$('#tBack').onclick=()=>tour(i-1);$('#tNext').onclick=()=>{if(!last)return tour(i+1);done();if(!G.on&&CID&&!EMBED)gSignIn();else location.hash='#cases'};$('#tNext').focus()}
 $('#tourAgain').onclick=()=>tour(0);
-$('#askQ').onclick=e=>{e.preventDefault();const body=`What were you trying to do?\n\n\nWhat happened instead?\n\n\n(Please don't include applicant names. If a file won't import, black out the names and attach it.)\n\n---\nMedLegal Tracker version ${APP_VERSION}\nBrowser: ${navigator.userAgent}\nSigned in with Google: ${G.on?'yes':'no'} · Cases: ${st.cases.filter(c=>!c.s).length}`;
+$('#toContact').onclick=e=>{e.preventDefault();$('#contact').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>$('#cq').focus({preventScroll:true}),400)};
+$('#cqCopy').onclick=()=>copy('evaluations@drlaurencortjens.com','Help email address copied.');
+$('#askQ').onclick=e=>{e.preventDefault();const q=$('#cq').value.trim(),em=$('#cqe').value.trim();if(!q){toast('Type your question first.');$('#cq').focus();return}
+  const body=`${q}\n\n${em?'Reply to: '+em+'\n\n':''}(Please don't include applicant names. If a file won't import, black out the names and attach it.)\n\n---\nMedLegal Tracker version ${APP_VERSION}\nBrowser: ${navigator.userAgent}\nSigned in with Google: ${G.on?'yes':'no'} · Cases: ${st.cases.filter(c=>!c.s).length}`;
   location.href='mailto:evaluations@drlaurencortjens.com?subject='+encodeURIComponent('MedLegal Tracker question')+'&body='+encodeURIComponent(body)};
 $('#repBtn').onclick=()=>openReport();
 $('#icsBtn').onclick=()=>{const d=pd(TODAY),y=d.getFullYear(),m=d.getMonth()+(d.getDate()>=3?1:0),start=new Date(y,m,3),p=n=>String(n).padStart(2,'0'),ds=`${start.getFullYear()}${p(start.getMonth()+1)}03`;
-  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MedLegal Tracker//EN','BEGIN:VEVENT','UID:mll-monthly-'+Date.now()+'@medlegalledger.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',`DTSTART:${ds}T090000`,`DTEND:${ds}T091500`,'RRULE:FREQ=MONTHLY;BYMONTHDAY=3','SUMMARY:Import last month\'s statements into MedLegal Tracker','DESCRIPTION:Open https://medlegalledger.com and drop your MD Panel and other statements on the Cases page.','URL:https://medlegalledger.com/#cases','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Import statements','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MedLegal Tracker//EN','BEGIN:VEVENT','UID:mll-monthly-'+Date.now()+'@medlegalledger.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',`DTSTART:${ds}T090000`,`DTEND:${ds}T091500`,'RRULE:FREQ=MONTHLY;BYMONTHDAY=3','SUMMARY:Import last month\'s statements into MedLegal Tracker','DESCRIPTION:Open https://medlegalledger.com and drop your statements and payment lists on the Cases page.','URL:https://medlegalledger.com/#cases','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Import statements','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='MedLegal Tracker monthly reminder.ics';document.body.appendChild(a);a.click();a.remove();toast('Calendar file downloaded. Open it to add the monthly reminder.')};
 function markNoShow(c){act('Marked a no-show');const old=JSON.stringify(c);c.code='ML200';c.interp=false;c.status='billed';c.sent=TODAY;
   c.notes=[c.notes,'No-show'].filter(Boolean).join('; ');c.u=Date.now();save();route();
@@ -532,7 +562,7 @@ function histDiff(a,b){const L={status:'Status',code:'Code',kind:'Case type',int
   return out.length?out.join('; '):'Statement details updated'}
 function chkCell(c){const a=audit(c);if(!a)return '';if(!a.items.length)return a.open?(c.status==='billed'?'<span class="mute" style="font-size:14px">Not paid yet</span>':''):'<span class="pill grn" title="Matches the fee schedule and the statement">✓ OK</span>';
   if(isChecked(c,a))return `<span class="pill" title="${esc('You checked this on '+fdate(c.ok.on)+': '+a.items.map(i=>i.t).join(' '))}">✓ Checked</span>`;
-  const hard=a.items.filter(i=>!i.soft);return `<span class="pill ${hard.length?'amb':''}" title="${esc(a.items.map(i=>i.t).join('\n'))}">${hard.length?(a.items[0].kind==='unpaid'?'Unpaid':'Ask'):'Glance'}</span>`}
+  const hard=a.items.filter(i=>!i.soft);return `<span class="pill ${hard.length?'amb':''}" title="${esc(a.items.map(i=>i.t).join('\n'))}">${hard.length?(a.items[0].kind==='unpaid'?'Unpaid':'Ask'):'Glance'}</span><span class="why">${esc(a.items.map(i=>i.t).join(' '))}</span>`}
 function cases(){
   const ms=[...new Set(st.cases.map(c=>mkey(c.date)))].sort().reverse();
   opts($('#fm'),[['','All months'],...ms.map(k=>[k,mlab(k)])],1);
@@ -542,7 +572,7 @@ function cases(){
   const q=$('#q').value.trim().toLowerCase(),fm=$('#fm').value,fc=$('#fc').value,fco=$('#fco').value,fs=$('#fs').value;
   const list=st.cases.filter(c=>(!fm||mkey(c.date)===fm)&&(!fc||(fc.startsWith('k:')?(c.kind||'QME')===fc.slice(2):c.code===fc.slice(2)&&c.kind!=='OTHER'))&&(!fco||c.co===fco)&&(!fs||(fs==='look'?needsLook(c):c.status===fs))&&(!q||[c.ref,c.loc,c.notes,c.code,c.kind].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1);
   $('#tbl tbody').innerHTML=list.map(c=>{const k=calc(c),o=overPages(c),d=c.status==='report'?dayDiff(TODAY,addDays(c.date,30)):null;
-    return `<tr data-id="${esc(c.id)}" tabindex="0"><td class="n" style="text-align:left">${fdate(c.date)}</td><td><b>${esc(c.ref)}</b>${c.loc?` <span class="mute">· ${esc(c.loc)}</span>`:''}</td><td><span class="code">${c.kind==="OTHER"?"Other":esc(kindTag(c))+c.code}</span>${(c.spec&&c.spec!=="std"&&c.kind!=="OTHER")||c.interp?`<br><span class="mute" style="font-size:13px">${[c.spec&&c.spec!=="std"?SPECSHORT[c.spec]:"",c.interp?"-93":""].filter(Boolean).join(", ")}</span>`:""}</td><td>${esc(coOf(c.co).name)}</td><td class="n">${c.pages?(+c.pages).toLocaleString():''}${o?` <span class="over" title="${o} pages over the included amount">+${o}</span>`:''}</td><td class="n">${(()=>{const b=billedOf(c),p=collOfCase(c);return money(b,1)+(p!=null&&Math.abs(p-b)>.5?`<br><span class="mute" style="font-size:13px" title="What the insurer actually paid on the ${money(b,1)} billed">insurer paid ${money(p,1)}</span>`:'')})()}</td><td class="n" style="color:var(--take);font-weight:700">${money(k.take,1)}</td><td><span class="pill ${c.status==='paid'?'grn':c.status==='report'?(d<0?'red':d<=7?'amb':''):''}">${c.status==='report'?(d<0?'Report late':'Report due in '+d+'d'):c.status==='billed'&&c.sent?'Submitted '+fdate(c.sent).replace(/, \d{4}$/,''):STATUS[c.status]}</span></td><td data-l="Check">${chkCell(c)}</td></tr>`}).join('');
+    return `<tr data-id="${esc(c.id)}" tabindex="0"><td class="n" style="text-align:left">${fdate(c.date)}</td><td><b>${esc(c.ref)}</b>${c.loc?` <span class="mute">· ${esc(c.loc)}</span>`:''}</td><td><span class="code">${c.kind==="OTHER"?"Other":esc(kindTag(c))+c.code}</span>${(c.spec&&c.spec!=="std"&&c.kind!=="OTHER")||c.interp?`<br><span class="mute" style="font-size:13px">${[c.spec&&c.spec!=="std"?SPECSHORT[c.spec]:"",c.interp?"-93":""].filter(Boolean).join(", ")}</span>`:""}</td><td>${esc(coOf(c.co).name)}</td><td class="n">${c.pages?(+c.pages).toLocaleString():''}${o?` <span class="over" title="${o} pages over the included amount">+${o}</span>`:''}</td><td class="n">${(()=>{const b=billedOf(c),p=collOfCase(c);return money(b,1)+(p!=null&&Math.abs(p-b)>.5?`<br><span class="mute" style="font-size:13px" title="What the insurer actually paid on the ${money(b,1)} billed">insurer paid ${money(p,1)}</span>`:'')})()}</td><td class="n" style="color:var(--take);font-weight:700">${money(k.take,1)}</td><td><span class="pill ${c.status==='paid'?'grn':c.status==='report'?(d<0?'red':d<=7?'amb':''):''}">${c.status==='report'?(d<0?'Report late':'Report due in '+d+'d'):c.status==='billed'&&c.sent?'Submitted '+fdate(c.sent).replace(/, \d{4}$/,''):STATUS[c.status]}</span></td><td data-l="Check">${chkCell(c)}</td><td class="msub">${[fdate(c.date),c.kind==="OTHER"?"Other":kindTag(c)+c.code+(c.interp?' -93':''),coOf(c.co).name,c.pages?(+c.pages).toLocaleString()+' pages':''].filter(Boolean).map(esc).join(' · ')}</td></tr>`}).join('');
   const T=tot(list);
   $('#tbl tfoot').innerHTML=list.length?`<tr><td data-l="Total">${list.length} cases</td><td></td><td></td><td></td><td class="n" data-l="Pages">${T.pages.toLocaleString()}</td><td class="n" data-l="Billed">${money(T.fee,1)}</td><td class="n" data-l="Take-home" style="color:var(--take)">${money(T.take,1)}</td><td></td><td></td></tr>`:'';
   const paid=list.filter(c=>c.status==='paid'&&c.kind!=='OTHER'&&!c.s),A=paid.map(audit),sm=k=>A.reduce((t,a)=>t+(+a[k]||0),0),look=list.filter(needsLook),money2=v=>money(v,1);
@@ -675,7 +705,7 @@ function setup(){
   const S=st.set,bin=(st.bin||[]).filter(b=>Date.now()-b.at<60*864e5).slice().reverse();
   if($('#binList'))$('#binList').innerHTML=bin.slice(0,25).map((b,i)=>{const c=JSON.parse(b.d);return `<li><span><b>${esc(c.ref)}</b> <span class="mute">· ${esc(c.code)} · ${fdate(c.date)} · ${esc(coOf(c.co).name)}</span><br><span class="mute" style="font-size:14px">Removed ${new Date(b.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}${b.why==='duplicate'?' as a duplicate':b.why==='cancelled'?' as a cancelled visit':''}</span></span><button class="btn sm" type="button" data-unbin="${(st.bin||[]).indexOf(b)}">Put back</button></li>`}).join('')||'<li class="empty">Nothing removed recently.</li>';
   $$('#binList [data-unbin]').forEach(x=>x.onclick=()=>{act('Put back a removed case');const b=st.bin[+x.dataset.unbin],c=Object.assign(JSON.parse(b.d),{id:uid(),u:Date.now()});st.cases.push(c);st.bin.splice(+x.dataset.unbin,1);save();setup();toast(`${c.ref} (${fdate(c.date)}) is back in Cases.`)});
-  $('#cos').innerHTML=`<div class="coRow mute" style="font-size:13px;margin-bottom:2px"><span>Company</span><span>% to you</span><span>% on depositions</span><span>Insurance $ per case</span><span></span></div>`+S.cos.map((c,i)=>`<div class="coRow"><input data-co="${i}" data-k="name" value="${esc(c.name)}" aria-label="Company name"><input data-co="${i}" data-k="pct" type="number" min="0" max="100" value="${esc(c.pct)}" aria-label="Percent to you" inputmode="numeric"><input data-co="${i}" data-k="depoPct" type="number" min="0" max="100" value="${esc(c.depoPct!=null?c.depoPct:c.pct)}" aria-label="Percent to you on depositions" inputmode="numeric"><input data-co="${i}" data-k="perBill" type="number" min="0" step="0.01" value="${esc(c.perBill||0)}" aria-label="Malpractice insurance charge per case" inputmode="decimal"><button class="x" data-rm="${i}" aria-label="Remove ${esc(c.name)}" ${S.cos.length<2?'disabled':''}>✕</button></div>`).join('');
+  $('#cos').innerHTML=`<div class="coRow coHead mute" style="font-size:13px;margin-bottom:2px"><span>Company</span><span>% to you</span><span>% on depositions</span><span>Insurance $ per case</span><span></span></div>`+S.cos.map((c,i)=>`<div class="coRow"><label class="cf cn"><span class="cl">Company</span><input data-co="${i}" data-k="name" value="${esc(c.name)}" aria-label="Company name"></label><label class="cf"><span class="cl">% to you</span><input data-co="${i}" data-k="pct" type="number" min="0" max="100" value="${esc(c.pct)}" aria-label="Percent to you" inputmode="numeric"></label><label class="cf"><span class="cl">% on depositions</span><input data-co="${i}" data-k="depoPct" type="number" min="0" max="100" value="${esc(c.depoPct!=null?c.depoPct:c.pct)}" aria-label="Percent to you on depositions" inputmode="numeric"></label><label class="cf"><span class="cl">Insurance $ per case</span><input data-co="${i}" data-k="perBill" type="number" min="0" step="0.01" value="${esc(c.perBill||0)}" aria-label="Malpractice insurance charge per case" inputmode="decimal"></label><button class="x" data-rm="${i}" aria-label="Remove ${esc(c.name)}" ${S.cos.length<2?'disabled':''}>✕</button></div>`).join('');
   const F=sched(TODAY);
   $('#feeNote').textContent=`For evaluations on or after ${fdate(F.from)}. Checked against the state's schedule every month; a new schedule applies only to cases on or after its start date.`;
   $('#fees').innerHTML=Object.entries(F.fees).map(([k,f])=>`<tr><td><b>${k}</b> <span class="mute">${CODES[k]}</span></td><td class="n">${money(f.fee,1)}</td><td class="n">${f.incl}</td></tr>`).join('');
@@ -1331,7 +1361,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20261228133250';
+const APP_VERSION='20270101030335';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

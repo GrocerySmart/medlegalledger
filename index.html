@@ -154,7 +154,7 @@ svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke
       <div class="panel"><h2>By company</h2><div class="rows" id="bycos"></div></div>
     </div>
     <div class="panel" style="margin-top:20px" id="askPanel">
-      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>Worth asking about</h2><a class="btn" href="#cases" id="askAll" style="text-decoration:none;color:inherit">See them on Cases</a></div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>Worth asking about</h2><a class="btn" href="#cases" id="askAll" style="text-decoration:none;color:inherit">See cases</a></div>
       <p class="mute" style="margin:12px 0;font-size:15px">Each case is checked against the fee schedule and its statement. These are the ones where something doesn't add up: billed differently from the fee schedule, paid short, your share off, unusual fees, a possible double bill, or no payment after 90 days.</p>
       <ul class="list" id="askList"></ul>
     </div>
@@ -1390,7 +1390,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20270101033405';
+const APP_VERSION='20270101033512';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

@@ -461,7 +461,7 @@ const between=(a,b)=>st.cases.filter(c=>c.date>=a&&c.date<=b);
 function billedOf(c){const S=c.st||{};if(S.billed!=null&&S.billed!=='')return +S.billed;const f=calc(c).fee;if(S.coll!=null&&c.kind!=='OTHER'){const base=calc(Object.assign({},c,{adj:'',payable:'',ded:''})).fee;return Math.max(base,+S.coll)}return f}
 function collOfCase(c){if(c.status!=='paid')return null;const S=c.st||{};return S.coll!=null?+S.coll:calc(c).fee}
 function tot(list){return list.reduce((o,c)=>{const k=calc(c);o.fee+=billedOf(c);o.take+=k.take;o.co+=k.co;o.n+=c.code==='ML204'?0:1;o.pages+=+c.pages||0;if(c.status==='paid')o.got+=k.take;else o.owed+=k.take;return o},{fee:0,take:0,co:0,n:0,pages:0,got:0,owed:0})}
-function chg(a,b){if(!b)return '';const p=(a-b)/b*100;return (p>=0?'▲ ':'▼ ')+Math.abs(p).toFixed(0)+'% vs before'}
+function chg(a,b,vs){if(!b)return '';const p=(a-b)/b*100;return (p>=0?'▲ ':'▼ ')+Math.abs(p).toFixed(0)+'% vs '+(vs||'before')}
 /* Early each month, nudge until last month's statements are in. A statement counts once any case says it was paid on it. */
 function monthNudge(){const el=$('#monthNudge');if(!el)return;const d=pd(TODAY),day=d.getDate(),pm=new Date(d.getFullYear(),d.getMonth()-1,1),lab=MONL[pm.getMonth()]+' '+pm.getFullYear();
   const done=st.cases.some(c=>(c.st&&c.st.stmt===lab)||new RegExp('paid on '+lab+' statement').test(c.notes||''));let snooze='';try{snooze=localStorage.getItem('mll-nudge')||''}catch(e){}
@@ -478,7 +478,9 @@ function overview(){monthNudge();
   const owedAll=st.cases.filter(c=>!c.s&&c.status==='billed'),owedT=owedAll.reduce((t,c)=>t+calc(c).take,0);
   const pend=st.cases.filter(c=>c.code==='ML203'&&c.status==='report'&&!c.s).map(c=>({c,req:c.date,ref:c.ref,co:c.co}));
   const ex=(st.exps||[]).filter(x=>x.date>=a&&x.date<=b).sort((x,y)=>x.date<y.date?1:-1),exT=ex.reduce((t,x)=>t+(+x.amount||0),0),exP=(st.exps||[]).filter(x=>x.date>=pa&&x.date<=pb).reduce((t,x)=>t+(+x.amount||0),0);
-  const k=[['Billed',money(T.fee),chg(T.fee,P.fee)],['Received',money(T.got),T.fee?`paid to you for these visits · ${money(T.take)} expected in all`:'','take'],['Still owed to you',money(owedAll.reduce((t,c)=>t+calc(c).take,0)),owedAll.length?`${owedAll.length} submitted, not paid yet · all dates`:'nothing outstanding'],['Company share',money(T.co),T.fee?Math.round(T.co/T.fee*100)+'% of billed':''],['Evaluations',T.n,T.n?money(T.take/T.n)+' expected take-home each':''],['Other fees and charges',money(exT),exT?'received after these: '+money(T.got-exT):(exP?'none this period':'none logged')],['Supplementals open',pend.length,pend.length?'oldest '+Math.max(...pend.map(s=>dayDiff(s.req,TODAY)))+' days':'all caught up']];
+  const monthly=period==='month'||period==='last'||!!pm,vs=monthly?MONL[pd(pa).getMonth()]:period==='ytd'?'same time last year':'the 12 months before';
+  const owedP=cur.filter(c=>!c.s&&c.status==='billed'),owedPT=owedP.reduce((t,c)=>t+calc(c).take,0),dueP=cur.filter(c=>!c.s&&c.status==='report'),dueT=dueP.reduce((t,c)=>t+calc(c).take,0),pendP=pend.filter(x=>x.req>=a&&x.req<=b);
+  const k=[['Billed',money(T.fee),chg(T.fee,P.fee,vs)],['Received',money(T.got),T.fee?`paid to you so far for these visits`:'','take'],['Still owed to you',money(owedPT),owedP.length?`${owedP.length} submitted, not paid yet`+(dueP.length?` · ${money(dueT)} more once ${dueP.length} report${dueP.length===1?' is':'s are'} submitted`:''):(dueP.length?`${money(dueT)} once ${dueP.length} report${dueP.length===1?' is':'s are'} submitted`:'nothing outstanding')],['Company share',money(T.co),T.fee?Math.round(T.co/T.fee*100)+'% of billed':''],['Evaluations',T.n,T.n?money(T.take/T.n)+' expected take-home each':''],['Other fees and charges',money(exT),exT?'received after these: '+money(T.got-exT):(exP?'none this period':'none logged')],['Supplementals open',pendP.length,pendP.length?`requested in ${lbl} · oldest ${Math.max(...pendP.map(s=>dayDiff(s.req,TODAY)))} days`:`none open from ${lbl}`]];
   $('#kpis').innerHTML=k.map(x=>`<div class="kpi ${x[3]||''}"><span>${x[0]}</span><b>${x[1]}</b><em>${x[2]||'&nbsp;'}</em></div>`).join('');
   drawChart();
   $('#exTitle').textContent='Other fees and charges · '+lbl;
@@ -1376,7 +1378,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20270101031739';
+const APP_VERSION='20270101032124';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}

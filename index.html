@@ -58,6 +58,7 @@ td.msub,.why{display:none}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}
 html,body{max-width:100%;overflow-x:hidden}#sheet{overflow-x:hidden}
 @media(max-width:600px){.feeT{width:100%;font-size:14px}.feeT th,.feeT td{padding:6px 4px;white-space:normal}.feeT td.n,.feeT th.n{white-space:nowrap}.wide{display:none}}
+#period select{width:auto;min-height:36px;padding:6px 28px 6px 12px;border:0;border-radius:8px;font:inherit;font-weight:600;font-size:14px;background-color:transparent;color:#cfe0ec}#period select option{color:#111;background:#fff}#period select.on{background-color:#fff;color:#12344d}
 </style>
 </head>
 <body>
@@ -141,7 +142,7 @@ svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke
   <div class="wrap">
     <div class="grid2">
       <div class="panel">
-        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2 id="chartTitle">Take-home by month</h2><div class="legend"><span><i style="background:var(--take)"></i>Received</span><span><i style="background:var(--take);opacity:.35"></i>Still to come</span><span><i style="background:var(--co)"></i>Company share</span></div></div>
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2 id="chartTitle">Take-home by month <span class="mute" style="font-size:14px;font-weight:400">· tap a month to see it</span></h2><div class="legend"><span><i style="background:var(--take)"></i>Received</span><span><i style="background:var(--take);opacity:.35"></i>Still to come</span><span><i style="background:var(--co)"></i>Company share</span></div></div>
         <div class="fig" id="chart"><svg aria-label="Monthly billed and take-home chart"></svg></div>
       </div>
       <div class="panel"><h2>Case mix</h2><div class="rows" id="mix"></div></div>
@@ -450,6 +451,7 @@ addEventListener('hashchange',route);
 let period='month';
 const PER=[['month','This month'],['last','Last month'],['ytd','Year to date'],['12','Last 12 months']];
 function inPeriod(p){const t=pd(TODAY),y=t.getFullYear(),m=t.getMonth();
+  if(/^m:\d{4}-\d{2}$/.test(p)){const Y=+p.slice(2,6),M=+p.slice(7)-1,end=ymd(new Date(Y,M+1,0));return [ymd(new Date(Y,M,1)),end>TODAY?TODAY:end,ymd(new Date(Y,M-1,1)),ymd(new Date(Y,M,0))]}
   if(p==='month')return [ymd(new Date(y,m,1)),TODAY,ymd(new Date(y,m-1,1)),ymd(new Date(y,m,0))];
   if(p==='last')return [ymd(new Date(y,m-1,1)),ymd(new Date(y,m,0)),ymd(new Date(y,m-2,1)),ymd(new Date(y,m-1,0))];
   if(p==='ytd')return [ymd(new Date(y,0,1)),TODAY,ymd(new Date(y-1,0,1)),ymd(new Date(y-1,m,t.getDate()))];
@@ -466,9 +468,12 @@ function monthNudge(){const el=$('#monthNudge');if(!el)return;const d=pd(TODAY),
   el.hidden=!(day<=10&&!done&&snooze!==lab&&!st.sample);if(!el.hidden)$('#nudgeTxt').textContent=`It's a new month: when ${lab} statements arrive from your management companies, drop them on the Cases page. The tracker records the payments and checks every bill.`;
   $('#nudgeX').onclick=()=>{try{localStorage.setItem('mll-nudge',lab)}catch(e){}el.hidden=true}}
 function overview(){monthNudge();
-  $('#period').innerHTML=PER.map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${k===period}">${l}</button>`).join('');
+  const first=st.cases.filter(c=>!c.s&&c.date).map(c=>c.date).sort()[0]||TODAY,allM=[];{const t=pd(TODAY);for(let d=new Date(t.getFullYear(),t.getMonth(),1);ymd(d).slice(0,7)>=first.slice(0,7)&&allM.length<120;d=new Date(d.getFullYear(),d.getMonth()-1,1))allM.push(ymd(d).slice(0,7))}
+  const pm=/^m:/.test(period)?period.slice(2):'';
+  $('#period').innerHTML=PER.map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${k===period}">${l}</button>`).join('')+`<select id="perM" aria-label="Pick a month" class="${pm?'on':''}"><option value="">${pm?'Pick a month':'Pick a month…'}</option>${allM.map(k=>`<option value="${k}" ${k===pm?'selected':''}>${mlab(k)}</option>`).join('')}</select>`;
+  $('#perM').onchange=e=>{if(e.target.value){period='m:'+e.target.value;overview()}};
   const [a,b,pa,pb]=inPeriod(period),cur=between(a,b),prev=between(pa,pb),T=tot(cur),P=tot(prev);
-  const lbl={month:MONL[pd(TODAY).getMonth()],last:MONL[pd(a).getMonth()],ytd:pd(TODAY).getFullYear()+' so far',12:'Last 12 months'}[period];
+  const lbl=pm?MONL[pd(a).getMonth()]+' '+pd(a).getFullYear():{month:MONL[pd(TODAY).getMonth()],last:MONL[pd(a).getMonth()],ytd:pd(TODAY).getFullYear()+' so far',12:'Last 12 months'}[period];
   $('#finding').textContent=T.n||T.fee?`${lbl}: ${money(T.got)} received so far from ${T.n} evaluation${T.n===1?'':'s'}`+(T.owed>.5?`, ${money(T.owed)} still to come`:''):`${lbl}: no cases logged yet`;
   const owedAll=st.cases.filter(c=>!c.s&&c.status==='billed'),owedT=owedAll.reduce((t,c)=>t+calc(c).take,0);
   const pend=st.cases.filter(c=>c.code==='ML203'&&c.status==='report'&&!c.s).map(c=>({c,req:c.date,ref:c.ref,co:c.co}));
@@ -543,7 +548,9 @@ $('#period').addEventListener('click',e=>{const b=e.target.closest('button');if(
 const chartSvg=$('#chart svg');
 function drawChart(){
   const W=chartSvg.clientWidth,H=chartSvg.clientHeight;if(!W)return;
-  const t=pd(TODAY),months=[];for(let i=11;i>=0;i--){const d=new Date(t.getFullYear(),t.getMonth()-i,1);months.push(ymd(d).slice(0,7))}
+  const sel=/^m:/.test(period)?period.slice(2):period==='month'?TODAY.slice(0,7):period==='last'?inPeriod('last')[0].slice(0,7):'';
+  let t=pd(TODAY);if(sel){const s=pd(sel+'-01'),back=(t.getFullYear()-s.getFullYear())*12+t.getMonth()-s.getMonth();if(back>11){t=new Date(s.getFullYear(),s.getMonth()+6,1);if(t>pd(TODAY))t=pd(TODAY)}}
+  const months=[];for(let i=11;i>=0;i--){const d=new Date(t.getFullYear(),t.getMonth()-i,1);months.push(ymd(d).slice(0,7))}
   const data=months.map(k=>{const o=tot(st.cases.filter(c=>mkey(c.date)===k));return {k,fee:o.fee,take:o.take,got:o.got}});
   const max=Math.max(1000,...data.map(d=>d.fee)),step=max>20000?10000:max>8000?5000:2000,top=Math.ceil(max/step)*step;
   const m={l:46,r:8,t:24,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,bw=iw/12,y=v=>m.t+ih-v/top*ih;
@@ -551,11 +558,14 @@ function drawChart(){
   const narrow=W<520,peak=data.reduce((a,d)=>d.take>a.take?d:a,data[0]);
   data.forEach((d,i)=>{const x=m.l+i*bw+bw*.18,w=bw*.64;
     g+=`<rect x="${x}" y="${y(d.fee)}" width="${w}" height="${y(0)-y(d.fee)}" rx="3" fill="var(--co)"><title>${mlab(d.k)}: ${money(d.fee)} billed</title></rect><rect x="${x}" y="${y(d.take)}" width="${w}" height="${y(0)-y(d.take)}" rx="3" fill="var(--take)" opacity=".35"><title>${mlab(d.k)}: ${money(d.take-d.got)} take-home still to come</title></rect><rect x="${x}" y="${y(d.got)}" width="${w}" height="${y(0)-y(d.got)}" rx="3" fill="var(--take)"><title>${mlab(d.k)}: ${money(d.got)} received</title></rect>`;
-    if(!narrow||i%2===1||i===11)g+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle">${MON[+d.k.slice(5)-1]}${i===0||d.k.endsWith('-01')?" '"+d.k.slice(2,4):''}</text>`;
+    if(d.k===sel)g=`<rect x="${m.l+i*bw+2}" y="${m.t-6}" width="${bw-4}" height="${ih+6}" rx="6" fill="var(--take)" opacity=".10"/>`+g;
+    if(!narrow||i%2===1||i===11||d.k===sel)g+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle" ${d.k===sel?'style="fill:var(--ink);font-weight:700"':''}>${MON[+d.k.slice(5)-1]}${i===0||d.k.endsWith('-01')?" '"+d.k.slice(2,4):''}</text>`;
+    g+=`<rect class="hit" data-m="${d.k}" x="${m.l+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent" style="cursor:pointer"><title>${mlab(d.k)}: tap to see this month</title></rect>`;
     if((d===peak||i===11)&&d.take)g+=`<text x="${x+w/2}" y="${y(d.fee)-8}" text-anchor="middle" style="fill:var(--ink);font-weight:700">${'$'+(d.take/1000).toFixed(1)+'k'}</text>`});
   chartSvg.innerHTML=g;
 }
 const ro=new ResizeObserver(drawChart);ro.observe(chartSvg);
+chartSvg.addEventListener('click',e=>{const h=e.target.closest('[data-m]');if(!h)return;period=h.dataset.m===TODAY.slice(0,7)?'month':'m:'+h.dataset.m;overview();$('#finding').scrollIntoView({behavior:'smooth',block:'nearest'})});
 
 /* ---------- cases ---------- */
 function opts(el,list,keep){const v=el.value;el.innerHTML=list.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join('');if(keep&&list.some(x=>x[0]===v))el.value=v}
@@ -1366,7 +1376,7 @@ $('#y-go').onclick=()=>{const k=$('#y-key').value.trim();if(!k){toast('Type your
   if(st.sample){st.cases=st.cases.filter(c=>!c.s);st.supps=st.supps.filter(x=>!x.s);st.sample=false}
   const n0=st.cases.length;fetch(SY.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:k,cases:[],supps:[],deleted:[],set:null})}).then(r=>r.json()).then(j=>{if(!j||!j.ok){SY.key='';saveSY();toast("That sync code didn't work. Check it and try again.");return}absorb(j);$('#y-key').value='';$('#oldSync').open=false;toast(`Brought in ${st.cases.length-n0} case${st.cases.length-n0===1?'':'s'} from your old sheet.`);if(G.on)gSync()}).catch(()=>toast("Couldn't reach your old sheet. Try again in a moment."))};$('#g-out').onclick=()=>gSignOut();
 /* Keeps every open copy of the tracker current: when a newer version is published, it reloads itself at a quiet moment. */
-const APP_VERSION='20270101031138';
+const APP_VERSION='20270101031739';
 let newer=false;
 function checkVersion(){if(location.protocol!=='https:')return;fetch('/version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==APP_VERSION){newer=true;quietReload()}}).catch(()=>{})}
 function quietReload(){if(newer&&$('#ov').hidden&&!gBusy&&!document.querySelector('input:focus,textarea:focus'))location.reload()}
